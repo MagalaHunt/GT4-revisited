@@ -7,6 +7,7 @@
 #include "disc/chd_image.h"
 #include "disc/disc.h"
 #include "gt4r/disc/archive_index.h"
+#include "gt4r/disc/program_file.h"
 
 #include <algorithm>
 #include <set>
@@ -30,6 +31,7 @@ constexpr KnownDisc kKnownDiscs[] = {
     {"SCPS_150.55", "1.01", Game::Prologue, "Gran Turismo 4 Prologue (NTSC-J)", "5f9c96f1934fd29e"},
     {"SCES_517.19", "1.00", Game::GT4, "Gran Turismo 4 (PAL)", "a8714c908d9e4490"},
     {"SCPS_170.01", "1.05", Game::GT4, "Gran Turismo 4 (NTSC-J)", "27122d15e9ba6dd7"},
+    {"SCKA_300.01", "1.00", Game::GT4, "Gran Turismo 4 (Korea)", "e399cfcfafd7431d"},
 };
 
 } // namespace
@@ -49,6 +51,9 @@ std::string missing_file_message(const std::string& path) {
 const char* const kNotADiscImage = "This file is not a disc image. Choose an .iso or .chd image made from your Gran Turismo 4 disc.";
 const char* const kOtherGame = "This is not a Gran Turismo 4 disc image. Choose an image made from your Gran Turismo 4 or Gran Turismo 4 Prologue disc.";
 const char* const kGt3Disc = "This is a Gran Turismo 3 A-Spec or Gran Turismo Concept disc image (GT3 Revisited plays those). Choose an image made from your Gran Turismo 4 or Gran Turismo 4 Prologue disc.";
+// A unified executable is the whole game (about 6 MB in the discs built from Gran Turismo 4 Online's Public Beta); a boot
+// program of the retail discs, which only loads CORE.GT4, is under 1 MB.
+constexpr size_t kUnifiedProgramBytes = size_t(2) << 20;
 const char* const kUnreadable = "This Gran Turismo 4 disc image could not be read: it may be damaged. Make the image again from your disc.";
 
 } // namespace
@@ -99,10 +104,26 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
         info.video = doc.get("", "VMODE").value_or("");
     }
 
-    // The volumes: every *.VOL in the layers' roots with the volume magic, in layer order.
-    const auto core = disc->find_file("CORE.GT4");
+    // The program: CORE.GT4 beside the boot program, or - on the discs built from Gran Turismo 4 Online's Public Beta
+    // (SCUS-97436) that unify the program - the boot file itself, an ELF that holds the whole game.
+    auto core = disc->find_file("CORE.GT4");
+    bool unified = false;
     gt3r::Sha256 hash;
-    if (core) hash.update(core->first->read(core->second));
+    if (core) {
+        hash.update(core->first->read(core->second));
+    } else if (!info.serial.empty()) {
+        if (const auto boot = disc->find_file(info.serial)) {
+            const Bytes b = boot->first->read(boot->second);
+            if (is_elf(b) && b.size() >= kUnifiedProgramBytes) {
+                core = boot;
+                unified = true;
+                hash.update(b);
+                LOG_INFO("%s: no CORE.GT4; %s is a unified executable (%zu bytes)", path.c_str(), info.serial.c_str(), b.size());
+            }
+        }
+    }
+
+    // The volumes: every *.VOL in the layers' roots with the volume magic, in layer order.
     std::vector<ImageFile> files;
     std::set<std::string> seen;
     for (gt3r::Iso9660* fs : disc->file_systems())
@@ -140,7 +161,7 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
             disc->volumes_.push_back(std::move(v));
         }
     if (!core || disc->volumes_.empty()) {
-        LOG_WARN("%s: no CORE.GT4 and GT4.VOL (%s)", path.c_str(), info.serial.empty() ? "no SYSTEM.CNF" : info.serial.c_str());
+        LOG_WARN("%s: no program (CORE.GT4, or a unified boot ELF) or no volume (%s)", path.c_str(), info.serial.empty() ? "no SYSTEM.CNF" : info.serial.c_str());
         throw DiscMessage(disc->find_file("CORE.GT3") ? kGt3Disc : kOtherGame);
     }
     {
@@ -159,17 +180,22 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
             info.modified = info.digest != k.digest;
             info.verified = !info.modified;
         }
+    // Gran Turismo 4 Online's Public Beta (SCUS-97436) is not in the list above, nor are the discs built from it.
+    if (!info.verified && info.serial == "SCUS_974.36")
+        info.description = unified ? "Gran Turismo 4 Online Public Beta (NTSC-U), or a disc built from it (unified executable)" : "Gran Turismo 4 Online Public Beta (NTSC-U), or a disc built from it";
     if (info.modified) LOG_WARN("Disc %s v%s: files differ from the release's (a modified copy)", info.serial.c_str(), info.version.c_str());
     else if (!info.verified) LOG_WARN("Disc %s v%s has not been verified; continuing", info.serial.c_str(), info.version.c_str());
     info.key = gt3r::short_serial(info.serial);
     if (info.key.empty()) info.key = "disc-" + info.digest.substr(0, 8);
     // The region by the serial's letters (each program names its own: "us" 0x68BB20 in SCUS-97328, "uk" in SCES-51719, "jp"
-    // in SCPS-17001), the card folder's letters likewise (0x1CC958: "BA", "BE", "BI").
+    // in SCPS-17001, "kr" 0x68BAA0 in SCKA-30001), the card folder's letters likewise (0x1CC958: "BA", "BE", "BI"; Korea's
+    // "BK" 0x68BA78).
     const std::string letters = info.serial.substr(0, 4);
     const bool europe = letters == "SCES" || letters == "SLES", japan = letters == "SCPS" || letters == "SLPS" || letters == "SCAJ";
-    info.region = europe ? "uk" : japan ? "jp" : "us";
-    info.language = europe ? "GB" : japan ? "JP" : "US";
-    info.product = std::string(europe ? "BE" : japan ? "BI" : "BA") + (gt3r::short_serial(info.serial).empty() ? "SCUS-97328" : gt3r::short_serial(info.serial));
+    const bool korea = letters == "SCKA" || letters == "SLKA";
+    info.region = europe ? "uk" : japan ? "jp" : korea ? "kr" : "us";
+    info.language = europe ? "GB" : japan ? "JP" : korea ? "KR" : "US";
+    info.product = std::string(europe ? "BE" : japan ? "BI" : korea ? "BK" : "BA") + (gt3r::short_serial(info.serial).empty() ? "SCUS-97328" : gt3r::short_serial(info.serial));
 
     disc->image_ = std::make_unique<ArchiveImage>(image, std::move(files));
     for (size_t i = 0; i < disc->image_->files().size(); ++i) disc->by_path_[disc->image_->files()[i].path] = i;
@@ -188,14 +214,41 @@ const ImageFile* Disc::file(const std::string& path) const {
 }
 
 Bytes Disc::read_program() {
-    const auto core = find_file("CORE.GT4");
+    auto core = find_file("CORE.GT4");
+    if (!core && !info_.serial.empty()) core = find_file(info_.serial); // a unified executable: the boot file is the program
     if (!core) throw FormatError("CORE.GT4 missing");
     return core->first->read(core->second);
 }
 
 namespace {
 
-std::shared_ptr<const gt3r::CoreImage> unpack(const Bytes& core) { return std::make_shared<const gt3r::CoreImage>(gt3r::CoreImage::decode(core)); }
+// The program as the shared engine holds it: a unified executable's ELF laid out at its addresses; retail's packed CORE.GT4
+// decoded; Gran Turismo 4 Online's CORE.GT4 (packed under an encryption layer) decrypted when it does not decode as it is.
+std::shared_ptr<const gt3r::CoreImage> unpack(const Bytes& core) {
+    if (is_elf(core)) {
+        FlatProgram p = flatten_elf(core);
+        auto image = std::make_shared<gt3r::CoreImage>();
+        image->program = std::move(p.image);
+        image->load_address = p.load_address;
+        image->entry_point = p.entry_point;
+        image->image_size = u32(image->program.size());
+        LOG_INFO("Unified executable: %u segment(s), %zu bytes from 0x%08X, entry 0x%08X", p.segments, image->program.size(), p.load_address, p.entry_point);
+        return image;
+    }
+    std::string first;
+    try {
+        return std::make_shared<const gt3r::CoreImage>(gt3r::CoreImage::decode(core));
+    } catch (const std::exception& e) {
+        first = e.what();
+    }
+    try {
+        auto image = std::make_shared<const gt3r::CoreImage>(gt3r::CoreImage::decode(decrypt_gt4o_core(core)));
+        LOG_INFO("The program was under Gran Turismo 4 Online's encryption layer");
+        return image;
+    } catch (const std::exception& e) {
+        throw FormatError("the program does not decode (" + first + "), nor under Gran Turismo 4 Online's encryption layer (" + e.what() + ")");
+    }
+}
 
 } // namespace
 
