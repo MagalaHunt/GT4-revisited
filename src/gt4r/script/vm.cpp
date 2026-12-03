@@ -88,8 +88,9 @@ Value Value::array(std::vector<Value> items) {
 
 // JUMP_ZERO, JUMP_NOT_ZERO, LOGICAL_AND and LOGICAL_OR ask the value its integer (0x31C858, ...): a float between -1 and 1,
 // a text that does not start with a number and every value but a number or a text (an array, an object, a function) are
-// false. (The program reads nil's through a null pointer; it is false here.) Nothing is known of a stand-in's value.
-bool Value::truthy() const { return is_stub(*this) || value_int(*this) != 0; }
+// false. (The program reads nil's through a null pointer; it is false here.) Nothing is known of a stand-in's value: it is
+// true while play goes on (StubMode::Record), false for the check that asks (StubMode::False).
+bool Value::truthy() const { return is_stub(*this) ? stub_mode != StubMode::False : value_int(*this) != 0; }
 
 namespace {
 
@@ -152,6 +153,13 @@ std::map<std::string, size_t>* mixed_notes = [] {
         }
     });
     return &notes;
+}();
+
+StubMode stub_mode = [] {
+    const char* m = std::getenv("GT4R_STUBS");
+    if (m && !std::strcmp(m, "false")) return StubMode::False;
+    if (m && !std::strcmp(m, "fail")) return StubMode::Fail;
+    return StubMode::Record;
 }();
 
 s32 value_int(const Value& v) {
@@ -228,7 +236,8 @@ std::string Module::path() const {
 std::shared_ptr<Reference> Module::member(Vm& vm, const Value&, const std::string& n) {
     if (std::shared_ptr<Variable> cell = find(n)) return cell;
     if (std::shared_ptr<Reference> r = vm.builtin_member(Value::of(Kind::Module, shared_from_this()), n)) return r;
-    if (stubbed || vm.stub_natives) return define(n, vm.make_stub((parent.lock() ? path() + "::" : std::string()) + n));
+    // (Named from its module: "menu::MGame::setLoadingMode"; a name of the root's, alone.)
+    if ((stubbed || vm.stub_natives) && !vm.probing()) return define(n, vm.make_stub((this == vm.root().get() ? std::string() : path() + "::") + n));
     return nullptr;
 }
 
@@ -291,7 +300,7 @@ std::shared_ptr<Reference> Stub::member(Vm& vm, const Value&, const std::string&
 }
 
 Value Stub::call(Vm& vm, Args) {
-    ++vm.stub_uses[path + "()"];
+    vm.note_stub(path + "()");
     std::shared_ptr<Variable>& cell = members["()"];
     if (!cell) cell = std::make_shared<Variable>(path.size() > kMaxStubPath ? Value{} : vm.make_stub(path + "()"));
     return cell->value;
@@ -555,7 +564,7 @@ void Vm::load_into(const std::shared_ptr<Module>& module, const std::string& nam
         return;
     }
     if (!stub_natives) throw ScriptError("no script \"" + name + "\" to load");
-    ++stub_uses["load " + name];
+    note_stub("load " + name);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -602,8 +611,13 @@ Value Vm::native(std::string name, NativeFunction fn) {
 Value Vm::make_stub(const std::string& path) {
     auto s = std::make_shared<Stub>();
     s->path = path;
-    ++stub_uses[path];
+    note_stub(path);
     return Value::of(Kind::Object, std::move(s));
+}
+
+void Vm::note_stub(const std::string& what) {
+    ++stub_uses[what];
+    if (stub_mode == StubMode::Fail && !(stub_allowed && stub_allowed(what))) throw ScriptError("a stand-in reached: " + what);
 }
 
 void Vm::fail(const Frame& f, size_t pc, const std::string& what) const {
@@ -629,6 +643,11 @@ Value Vm::attribute(const Value& of, const std::string& name) {
 }
 
 Value Vm::lookup(const std::string& path) {
+    struct Probe {
+        bool& on, was;
+        explicit Probe(bool& b) : on(b), was(b) { on = true; }
+        ~Probe() { on = was; }
+    } probe(probing_);
     Value v = Value::of(Kind::Module, root_);
     size_t at = 0;
     while (at <= path.size()) {
@@ -636,11 +655,12 @@ Value Vm::lookup(const std::string& path) {
         const std::string part = path.substr(at, end - at);
         at = end + 2;
         if (part.empty() || (v.p == root_ && part == root_->name)) continue;
+        if (is_stub(v)) return {};
         const std::shared_ptr<Reference> r = v.p ? v.p->member(*this, v, part) : nullptr;
         if (!r) return {};
         v = deref(*this, r->get(*this));
     }
-    return v;
+    return is_stub(v) ? Value{} : v;
 }
 
 Value Vm::call(const Value& callee, Args args) {
@@ -874,7 +894,7 @@ void Vm::require(const std::string& name, std::shared_ptr<Module> scope) {
         return;
     }
     if (!stub_natives) throw ScriptError("nothing provides \"" + name + "\"");
-    ++stub_uses["require " + name];
+    note_stub("require " + name);
     if (name.find('/') == std::string::npos) scope->stubbed = true; // one of the program's modules
 }
 
@@ -971,6 +991,16 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
         for (Value& x : v) x = deref(*this, std::move(x));
         return v;
     };
+    // EVAL: the reference on top of the stack becomes what it holds (Eval's own, and bytecode 7's combined instructions').
+    auto eval_top = [&]() {
+        if (st.empty()) fail(f, pc, "the value stack is empty");
+        if (st.back().kind == Kind::Reference) {
+            f.evaluated = std::static_pointer_cast<Reference>(st.back().p), f.evaluated_at = pc;
+            const auto cell = std::dynamic_pointer_cast<Variable>(st.back().p);
+            if (cell && cell->value.kind == Kind::Reference && dynamic_cast<Pointer*>(cell->value.p.get())) st.back() = cell->value;
+            else st.back() = deref(*this, std::move(st.back()));
+        }
+    };
     try {
         for (; pc < code.size(); ++pc) {
             const Instruction& in = code[pc];
@@ -1027,6 +1057,36 @@ Vm::Step Vm::execute(Task& t, Frame& f) {
                 st.push_back(reference(std::move(r)));
                 break;
             }
+            // Bytecode 7 (Gran Turismo 4 Online): VARIABLE_PUSH and ATTRIBUTE_PUSH each followed by EVAL, as one instruction.
+            case Op::VariableEval: {
+                if (in.value >= f.slots.size()) f.slots.resize(in.value + 1);
+                std::shared_ptr<Reference>& slot = f.slots[in.value];
+                if (!slot) slot = in.symbols.size() < 2 ? std::make_shared<Variable>() : resolve(f, in.symbols);
+                st.push_back(reference(slot));
+                eval_top();
+                break;
+            }
+            case Op::AttributeEval: {
+                bool pushed = false;
+                if (in.text == "value" && f.evaluated && f.evaluated_at + 1 == pc && !st.empty()) { // (see AttributePush)
+                    const Kind k = st.back().kind;
+                    if (k == Kind::Nil || k == Kind::Int || k == Kind::Float || k == Kind::String) {
+                        st.back() = reference(f.evaluated);
+                        pushed = true;
+                    }
+                }
+                if (!pushed) {
+                    const Value of = deref(*this, pop());
+                    std::shared_ptr<Reference> r = of.p ? of.p->dotted(*this, of, in.text) : nullptr;
+                    if (!r) r = member(of, in.text);
+                    if (!r) fail(f, pc, "no \"" + in.text + "\" in " + of.to_string());
+                    st.push_back(reference(std::move(r)));
+                }
+                eval_top();
+                break;
+            }
+            case Op::SourceFile: // (the source file's name, for a debugger)
+                break;
             case Op::Assign: {
                 Value v = keep_variable(*this, pop());
                 const Value to = pop();
