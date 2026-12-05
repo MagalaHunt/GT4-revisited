@@ -1,6 +1,9 @@
 #include "gt4r/menu/layout.h"
 
+#include "base/log.h"
+
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -90,8 +93,14 @@ Property read_property(Lexer& lx, std::string name, int depth) {
             if (p.items.size() + p.widgets.size() > kMaxItems) throw FormatError("layout: too many items");
         }
         lx.next();
-        if (size_t(std::strtoul(n.text.c_str(), nullptr, 10)) != p.items.size() + p.widgets.size())
-            throw FormatError("layout: a list's count does not match its items");
+        // The count is what the file's writer declared, not what the reader has to trust: the modded discs' layouts (Gran Turismo 4
+        // Spec II's, built on Gran Turismo 4 Online's Public Beta) have items added without it being changed, so the items are read as
+        // written. ❓ Judged from those discs' files, not read from the program.
+        const size_t declared = size_t(std::strtoul(n.text.c_str(), nullptr, 10)), found = p.items.size() + p.widgets.size();
+        if (declared != found) {
+            static std::atomic<int> logged{0};
+            if (logged.fetch_add(1) < 20) LOG_WARN("layout: %s [%zu] holds %zu items; read as written", p.name.c_str(), declared, found);
+        }
         return p;
     }
     const Token type = lx.next();
