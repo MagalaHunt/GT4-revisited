@@ -58,6 +58,10 @@ Video Video::load(const gt3r::IniDocument& c) {
     v.dynamic_resolution = flag(c, "dynamic_resolution", v.dynamic_resolution);
     v.texture_packs = flag(c, "texture_packs", v.texture_packs);
     v.showroom_wheels = flag(c, "showroom_wheels", v.showroom_wheels);
+    {
+        const std::string t = gt3r::to_lower(gt3r::trim(c.get(kSection, "stretch_images_to_16_9").value_or("auto")));
+        v.stretch_16_9 = t == "on" ? Stretch::On : t == "off" ? Stretch::Off : Stretch::Automatic;
+    }
     v.sharp_menu_models = gt3r::to_lower(c.get(kSection, "menu_models").value_or("screen")) != "console";
     v.quick_loading = gt3r::to_lower(gt3r::trim(c.get(kSection, "loading_page").value_or("quick"))) != "original";
     if (const auto t = c.get(kSection, "msaa")) v.msaa = step_of(std::atoi(t->c_str()), {1, 2, 4, 8});
@@ -69,6 +73,7 @@ Video Video::load(const gt3r::IniDocument& c) {
         const std::string t = gt3r::to_lower(gt3r::trim(*a));
         v.aspect = t == "16:9" ? gt3r::platform::Aspect::Wide : t == "4:3" ? gt3r::platform::Aspect::Classic : gt3r::platform::Aspect::Fill;
     }
+    v.split_side_by_side = gt3r::to_lower(gt3r::trim(c.get(kSection, "split_screen").value_or("stacked"))) == "side_by_side";
     const std::string gpu = gt3r::to_lower(c.get(kSection, "gpu").value_or("auto"));
     v.gpu = gpu == "gles" ? Gpu::Gles : gpu == "gles_driver" ? Gpu::GlesDriver : gpu == "off" || gpu == "0" ? Gpu::Off : Gpu::Automatic;
     return v;
@@ -86,6 +91,8 @@ void Video::save(gt3r::IniDocument& c) const {
     on_off("dynamic_resolution", dynamic_resolution, was.dynamic_resolution);
     on_off("texture_packs", texture_packs, was.texture_packs);
     on_off("showroom_wheels", showroom_wheels, was.showroom_wheels);
+    if (stretch_16_9 != was.stretch_16_9)
+        c.set(kSection, "stretch_images_to_16_9", stretch_16_9 == Stretch::On ? "on" : stretch_16_9 == Stretch::Off ? "off" : "auto");
     if (sharp_menu_models != was.sharp_menu_models) c.set(kSection, "menu_models", sharp_menu_models ? "screen" : "console");
     if (quick_loading != was.quick_loading) c.set(kSection, "loading_page", quick_loading ? "quick" : "original");
     if (msaa != was.msaa) c.set(kSection, "msaa", std::to_string(msaa));
@@ -96,6 +103,7 @@ void Video::save(gt3r::IniDocument& c) const {
         else c.remove(kSection, "gamma");
     }
     if (aspect != was.aspect) c.set(kSection, "aspect", gt3r::platform::aspect_value(aspect));
+    if (split_side_by_side != was.split_side_by_side) c.set(kSection, "split_screen", split_side_by_side ? "side_by_side" : "stacked");
     if (gpu != was.gpu) c.set(kSection, "gpu", gpu_value(gpu));
 }
 

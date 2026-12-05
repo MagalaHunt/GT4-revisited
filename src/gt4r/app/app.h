@@ -114,6 +114,10 @@ public:
 
     // The display's settings (settings/video.h), applied at once and kept in config.ini; the 3D renderer is taken at the start.
     const settings::Video& video() const { return video_; }
+    // Stretch images to 16:9 now: on, or automatic with an enabled mod's pictures squeezed for a 16:9 TV (settings::squeezed_for_16_9).
+    bool stretches_16_9() const {
+        return video_.stretch_16_9 == settings::Stretch::On || (video_.stretch_16_9 == settings::Stretch::Automatic && mods_squeezed_);
+    }
     void set_video(const settings::Video& v);
     bool renderer_needs_restart() const { return video_.gpu != video_started_; }
     bool fullscreen() const;
@@ -209,6 +213,8 @@ public:
             if (w.active && key == w.key) return true;
         return false;
     }
+    // The on-screen controls themselves (the free photo mode's Photo layout: its gestures, its camera menu's rows).
+    gt3r::TouchControls& touch_controls() { return touch_.controls(); }
     bool scripted() const { return scripted_; } // opens nothing on the screen, reads no real input (settings/run_mode.h)
     bool recording() const { return recorder_ != nullptr; } // --record: a video of the run (video/video_recorder.h)
     const std::string& config_path() const { return config_path_; }
@@ -314,6 +320,7 @@ private:
 #endif
 
     settings::Video video_;
+    bool mods_squeezed_ = false; // (use_texture_packs)
     settings::Gpu video_started_ = settings::Gpu::Automatic;
     Sound sound_settings_;
     settings::RunMode run_;
@@ -397,10 +404,14 @@ private:
     int record_frames_ = 0;             // --record-frames <n>: the recording ends after n frames (0: when the run ends)
 };
 
-// The folder of the config file and mods: GT4R_DATA_DIR, else the program's folder when it has a portable.ini
-// (a macOS app's: the folder holding gt4r.app; its own resources' folder still counts), else the system's per-user
-// folder. Ends with a separator.
+// The folder of the config file and mods: GT4R_DATA_DIR, else RECOMPLAUNCHER_DATA (the folder a launcher keeps for the
+// game), else the program's folder when it has a portable.ini (a macOS app's: the folder holding gt4r.app; its own
+// resources' folder still counts), else the system's per-user folder. Ends with a separator.
 std::string user_data_dir();
+
+// True when a launcher that installs and updates the game started it (RECOMPLAUNCHER=1): the game then neither checks for
+// updates nor offers one.
+bool started_by_launcher();
 
 std::unique_ptr<Screen> make_setup_screen();
 std::unique_ptr<Screen> make_hub_screen(bool developer = false); // developer: its Developer tools
@@ -416,9 +427,9 @@ class GameOptions;
 enum class ControlsSection { Top, Wheel, Rumble, Steering };
 std::unique_ptr<Screen> make_controls_screen(App& app, int player = 0, bool to_game = false, ControlsSection section = ControlsSection::Top,
                                              std::shared_ptr<GameOptions> options = nullptr);
-// The app's settings (screen_settings.cpp), from a page on (0 Display, 1 Audio, 2 Controls, 3 Views & replays, 4 Disc & saves,
-// 5 Mods: kModsPage).
-constexpr int kDiscPage = 4, kModsPage = 5;
+// The app's settings (screen_settings.cpp), from a page on (0 Display: kDisplayPage, 1 Audio, 2 Controls, 3 Views & replays,
+// 4 Disc & saves, 5 Mods: kModsPage).
+constexpr int kDisplayPage = 0, kDiscPage = 4, kModsPage = 5;
 std::unique_ptr<Screen> make_settings_screen(App& app, int page = 0, const std::string& install = {});
 // Settings > Controls > Touch screen > Layout: the on-screen controls placed, sized and hidden (screen_touch_editor.cpp).
 std::unique_ptr<Screen> make_touch_editor_screen();
