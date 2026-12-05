@@ -7,9 +7,11 @@
 #include "base/log.h"
 #include "formats/model/coplanar_overlays.h"
 #include "gt4r/formats/model/mdls.h"
+#include "render/deferred_uploads.h"
 
 #include <algorithm>
 #include <cstring>
+#include <system_error>
 
 namespace gt4r::race {
 
@@ -76,6 +78,7 @@ std::unique_ptr<render::GpuModel> CourseScene::build(render::GpuContext& ctx, in
             LOG_WARN("Course %s: its animated models stay still (%s)", label.c_str(), e.what());
             animated->models = {};
         }
+        if (render::DeferredUploads* d = render::DeferredUploads::current()) d->add([animated] { animated->models.restart(); });
         const std::vector<u32> moving = animated->models.models();
         std::erase_if(m.meshes, [&](const scene::Mesh& mesh) { return mesh.node >= 0 && std::binary_search(moving.begin(), moving.end(), u32(mesh.node)); });
         if (!animated->models.empty()) {
@@ -131,7 +134,11 @@ CourseScene::CourseScene(render::GpuContext& ctx, ByteSpan course_file, const st
     scene::Model backdrop;
     backdrop_ = build(ctx, course::kSlotFar, name + "/backdrop", true, true, &backdrop, nullptr, true);
     occluder_.add(backdrop);
-    occluder_.build();
+    try {
+        occluder_job_ = std::async(std::launch::async, [this] { occluder_.build(); });
+    } catch (const std::system_error&) {
+        occluder_.build(); // (no thread to be had)
+    }
 
     scene::Model sky;
     sky_ = build(ctx, course::kSlotSky, name + "/sky", false, false, &sky, &animated_sky_, true);

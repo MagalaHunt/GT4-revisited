@@ -412,7 +412,26 @@ the turning one, it is drawn as copies of itself turned back about its axle over
 renderer has no such copies (OpenGL ES). A rim the car's own body hides from the eye is drawn once, without copies
 (`race::rim_hidden`: no sight line from the eye reaches either face's centre or 18 points on two rings of it past the body's
 nearest level): the chase and roof views' own rims, whose copies cost the most and would not show (Paris, the chase view
-at speed: 215,000 triangles a picture with them, 33,000 without).
+at speed: 215,000 triangles a picture with them, 33,000 without). The menus never turn a rim, so light painted into a menus' rim image stays put
+there; turned with the wheel here, its bright side would turn too. A menus' rim (the showroom wheel's file or the showroom
+model's own set; not a mod's GLB rim, nor the race's set standing in) whose image is lit from one side past 0.02 (the shared engine's `rim_light_one_sidedness`: its brightness's
+first harmonic round the axle over its mean) has that light evened out round the axle (`even_rim_light`, the shared
+engine's `formats/model/rim_light.h`); an evenly lit image is left as it is. ❓ Whether Gran Turismo 4's menu rims carry
+painted light as Gran Turismo 3's do (about 0.04 there) is not measured: their spokes are modelled and lit by the
+showroom's lights. Prologue's cars (Gran Turismo 3's layout) take the engine's own rule: a menus' rim stood in for the
+race's always evened out (`CarModelOptions::even_menu_rim_light`). Then such a menus' rim takes the race wheel's colors
+(`race/rim_texture_transfer.h`). The race wheel's model of the same wheel is built at level 0 with its still face, both in units
+of the rim's radius with the outer face at x = 0, facing −x. First the two are lined up about the axle: each face, seen along the
+axle from outside, is sampled on 20 rings from 5% to 95% of the radius, and the race wheel is turned to the angle where its
+pattern best matches the showroom one; among angles within 0.05 of the best, the one whose hub (inside a quarter of the radius)
+matches best is taken. The match first uses every surface as modelled, and again with the surfaces the renderer shows from
+outside when that is under 0.1; under 0.3 the wheels are left as loaded. Then each texel a showroom color layer draws reads the
+race color layer seen first from outside at its point across the axle, within half the tire's width of it along the axle, and
+nothing behind that layer, even through its transparent spots. That color is laid over the showroom color by the race alpha
+times a slope weight (full for surfaces up to 85° from facing along the axle, none from 89°); the showroom alpha is kept. Layers
+drawn over others (added, multiplied, laid on a surface already drawn) and reflection passes are neither read nor written. The
+cars named in the save folder's `car wheel texture choice.txt` (Developer tools' Car wheel texture choice) keep the showroom
+picture whole.
 
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake
@@ -423,13 +442,51 @@ wheel set's level 1 🔎; the wheel's own switch is not run.)
 
 **Brake lamps** are a switch (id 0) between two sets of shapes, not a texture swap: all but
 18 bodies have it (27 bodies switch a lens on by a script's colour scale instead or as well:
-[below](#what-a-cars-script-reads)). The model also keeps a brake ramp, rising to 1 over four
-frames (0.25 a frame) while the brake is on and falling the same way: the lamp glows use it,
-scripts can read it (`taillamp`), and the body's draw hands it to the renderer as the third
-of three brightness values (the second and fourth are 1; program 0x49B478) 🔎 taken to be
-the lamp materials' light, as the shared engine's lamp materials
-([car_model.md](../../engine/gt3r/docs/formats/car_model.md)); which materials take it has
-not been read.
+[below](#what-a-cars-script-reads)). The model also keeps a brake ramp (+0x3C), rising to 1
+over four frames (0.25 a frame) while the brake is on and falling the same way: the lamp glows
+use it, scripts can read it (`taillamp`), and it lights the **lamp materials**.
+
+**Lamp materials** (flag bit 0 of a material's +0x44, as in Gran Turismo 3's
+[car_model.md](../../engine/gt3r/docs/formats/car_model.md)). The renderer keeps four tint
+colours A, B, C, D (RGBA, at 0x624CE0 + 0x10 n) and a switch that turns tinting on. A material
+drawn while it is on with flag bit 0 has its rows multiplied component by component: ambient x
+A, diffuse x B, specular x C, emission x D (0x49E228); other materials, and every material while
+it is off, as stored. Five setters fill them (0x49B4C0 with slot n and r, g, b, a; 0x49B478
+with v, v, v, 1): slot 0 sets A, 1 sets B, 2 sets A and B, 3 sets D, 4 sets C. A car body's
+draws (0x452188 under RaceCarModel vf22 / vf23 / vf24, 0x453028 under vf27) turn tinting on
+(0x49B448 1), set slots 2 and 4 to 1 and slot 3 to the brake ramp, draw, and turn it off: a
+lamp material's emission times the ramp, nothing else changed, by day and at night alike (the
+lamp level plays no part). Every lamp material of a car body is so; none has a slot of its own.
+Nothing else turns tinting on (0x49B448's only callers are those two), and the only cars drawn
+through them are `RaceCarModel`s, made for a race's entries (`RaceEntryCar`; Photo Travel's
+`RacePhotoMode` is a race of kind 4, [photo.md](photo.md)). Lamp materials are the car bodies'
+alone: no wheel (`wheel/lod`, `wheel/menu`, the car files' own sets), wing (`wing/lod`,
+`wing/menu`) or character model has one (`disc_lamp_materials_only_on_bodies`), so whether the
+tinted span takes in the wheels and the wing makes no difference. The menus' cars (`mCarFace`,
+`ShowRoomCar`, also the race display's car icons) are drawn untinted, yet ✔ show these lenses
+unlit (PCSX2, Arcade's Car Selection, the Peugeot 206 S16 '99, `peug0010`, one of the bodies
+that draw lamp materials with the brake off: its tail lamps dark red from the side, as ours with
+the brake off, not the bright red of its lamp materials lit); ❓ how that draw leaves their
+emission out has not been read.
+
+On many bodies the brake switch's lit lenses are lamp materials, so only the ramp lights them:
+the Impreza Rally Car '99's (`impreza_wrc_99`, `subr0006`) case 1 adds 20 triangles at the
+nearest level, all of lamp materials. Of the 807 `car/lod` bodies (built with their first paint,
+`disc_tail_lamps_by_lamp_materials`): case 1 adds lamp materials alone on 349, lenses of their
+own emission alone on 325, both on 53; 12 light theirs by script only; 21 draw lamp materials
+with the brake off too (`mits0030`..`mits0035`, ...: lit by the ramp alone); 12 add more lamp
+materials at night (lamp level 1: the R32 Skyline GT-Rs `niss0077`..`niss0082`, `niss0007`,
+`nism0003`, ...), lit by the ramp as the others, beside their night lenses of their own
+emission; 59 have no brake lamp of any of these kinds (the 1886 cars, most race cars). `car/open`
+(77) and `car/menu` (807) bodies likewise. ✔ By picture: at the Nürburgring, without the ramp the
+Impreza Rally Cars '99, '01 and '03 and the 22B (`impreza_22b_98`, all but its high stop lamp)
+brake with their tail lamps dark, with it they light as the original's '99 does; the Lancer
+Evolution rally car's lit lenses carry their own emission and look the same either way; on
+Route 5 at night the R32 GT-R's ring lamps glow with the brake off and their centres light with
+it. (Ours: `RaceWorld`'s brake ramp per car and the ghost's, set on the car's draw items as
+`DrawItem::lamp`, the shared engine's emission x the factor on lamp materials; the lamp glows'
+brake list takes the same ramp; ours sets the factor on all the car's items. The menus' cars
+and the race display's icons keep the factor 0: their lamp materials unlit, as above.)
 
 ### Wheels as the game places them
 
