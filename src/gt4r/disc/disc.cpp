@@ -8,6 +8,7 @@
 #include "disc/disc.h"
 #include "gt4r/disc/archive_index.h"
 #include "gt4r/disc/program_file.h"
+#include "gt4r/script/script_survey.h"
 
 #include <algorithm>
 #include <set>
@@ -205,6 +206,9 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
     disc->volume_->set_identity(info.key, info.serial);
     LOG_INFO("Opened %s (%s, %s v%s, %s, files %s)", path.c_str(), info.description.c_str(), info.serial.c_str(),
              info.version.c_str(), info.video.c_str(), info.digest.c_str());
+    // Gran Turismo 4 Online's Public Beta (SCUS-97436) and the discs built from it: the game's scripts and menu layouts of that
+    // build are read for the first time, so each is tried once here and the log says which do not read, and why.
+    if (!info.verified && info.serial == "SCUS_974.36") script::survey_scripts(*disc->volume_);
     return disc;
 }
 
