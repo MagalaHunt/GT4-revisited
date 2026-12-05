@@ -1,6 +1,6 @@
 name: android-debug
 
-# The Android debug APK (arm64-v8a), built as build.yml's `android` job builds it, and the build's result written to the
+# The Android debug APK, built as build.yml's `android` job builds it, and the build's result written to the
 # ci-log branch (android-build.txt: the run, the first errors and the last lines of Gradle's output), readable without
 # signing in. Runs for a push to master and by hand (Actions, android-debug, Run workflow).
 on:
@@ -46,7 +46,15 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleDebug -Pandroid.injected.build.abi=arm64-v8a 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee "$RUNNER_TEMP/build.log"
+      # Whatever APK the build made, wherever Gradle put it.
+      - name: Collect the APK
+        if: success()
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          find android -name '*.apk' > "$RUNNER_TEMP/apk-list.txt"
+          while IFS= read -r f; do cp "$f" "$RUNNER_TEMP/apk/"; done < "$RUNNER_TEMP/apk-list.txt"
+          ls -la "$RUNNER_TEMP/apk"
       - name: Record the result on the ci-log branch
         if: always()
         run: |
@@ -68,6 +76,9 @@ jobs:
             else
               echo "(no build log: the build did not start)"
             fi
+            echo
+            echo "== apks =="
+            if [ -f "$RUNNER_TEMP/apk-list.txt" ]; then cat "$RUNNER_TEMP/apk-list.txt"; ls -la "$RUNNER_TEMP/apk" 2>/dev/null; else echo "(none collected)"; fi
           } > "$out/android-build.txt"
           cd "$out"
           git init -q
@@ -91,4 +102,4 @@ jobs:
         continue-on-error: true # (an APK for testing; skipped when the account's Actions storage is full)
         with:
           name: gt4r-android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: ${{ runner.temp }}/apk/*.apk
