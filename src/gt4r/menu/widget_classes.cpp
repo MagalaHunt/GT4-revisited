@@ -737,9 +737,11 @@ bool scroll_window_target(LiveWidget& window, const LiveWidget& inside, float& x
 // A focus entry gives the page's tip the focused widget's tool tip, or no text when it has none
 // (0x235CF8, before the widget's onFocusEnter): a text a script put there earlier (the event
 // hall's event descriptions in the shared Common::ToolTip) does not stay. A removed tip is not
-// the page's and keeps its text.
+// the page's and keeps its text; so does a tip whose `lock` a script set (+0x108, read by both of
+// the tip's setters 0x249B70 and 0x249EE8: the garage's car description).
 static void reset_page_tooltips(LiveWidget& w) {
-    if (w.data.type == "ToolTipFace" && w.data.number("detached") == 0 && !w.data.text("value").empty()) w.set_property("value", Value::string({}));
+    if (w.data.type == "ToolTipFace" && w.data.number("detached") == 0 && w.data.number("lock") == 0 && !w.data.text("value").empty())
+        w.set_property("value", Value::string({}));
     for (const W& c : w.children) reset_page_tooltips(*c);
 }
 
@@ -1226,6 +1228,7 @@ void step_widgets(Runtime& rt, LiveWidget& w) {
     if (w.is("LoggerFace")) step_logger_face(rt, w);
     if (w.is("ModelFace")) step_model_face(w);
     if (w.is("ProgressFace")) step_progress_face(w);
+    if (w.is("EyetoyFace")) step_eyetoy_face(rt, w);
     if (w.is("ListBox")) {
         arrange_list(rt, w, false);
         return; // its rows are placed; nothing below them moves by itself
@@ -1341,7 +1344,7 @@ std::optional<std::pair<float, float>> picture_size(Runtime* r, LiveWidget& w) {
         return std::nullopt;
     }
     if (const gt3r::Tex1::Image* image = project && !path.empty() ? project->image(page->name, path) : nullptr)
-        return std::pair{float(image->width), float(image->height)};
+        return std::pair{float(image->layout_width()), float(image->layout_height())};
     if (!path.empty()) return mod_picture_size(*r, path); // (a mod maker's button: its own picture)
     return std::nullopt;
 }
@@ -1354,6 +1357,12 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
     // The photo mode's (photo_natives.cpp).
     if (type == "PhotoMapWindow" || type == "PhotoRenderFace")
         if (auto m = photo_member(rt, w, n)) return m;
+    // The camera face: its camera (`device`, connected) and what reads its pictures (`processor`), values it keeps.
+    if (type == "EyetoyFace" && (n == "device" || n == "processor")) {
+        std::shared_ptr<script::Reference>& cell = w->extras[n];
+        if (!cell) cell = std::make_shared<script::Variable>(n == "device" ? object_value(make_camera()) : Value{});
+        return cell;
+    }
     // The Analyzer's face: its control, the progress object and grab are values it keeps (mLoggerFace +0xA4 .. +0xAC).
     if (type == "LoggerFace" && (n == "control" || n == "progress" || n == "grab")) {
         std::shared_ptr<script::Reference>& cell = w->extras[n];

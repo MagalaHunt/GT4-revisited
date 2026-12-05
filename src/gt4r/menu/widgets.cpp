@@ -54,6 +54,8 @@ bool class_attribute(const std::string& n) {
         "model_rotate_v", "target_mode", "car_code", "wheel", "wing", "car_color", "perfect_dark", "quality_level", "mirror", "car_model",
         "car_data", "car_garage", "stream", "debug_display", "image_path0", "image_path1", "scale_target", "type", "line_width", "points",
         "callback", "parameter", "pipe",
+        // MRaceCourseMapFace (the Analyzer's course map, not drawn): the parts of the lap the logger's script shows (0 or 1)
+        "display_span", "display_main_point",
         // layout properties the scripts also write
         "text_color", "width", "height", "font"};
     for (const char* k : names)
@@ -345,6 +347,7 @@ void LiveWidget::set(const std::string& n, const Value& v) {
     if (const int bit = n == "scale_x" ? 1 : n == "scale_y" ? 2 : 0; bit && data.has("adjust_scale"))
         set_property("adjust_scale", Value::integer(int(data.number("adjust_scale")) & ~bit));
     set_property(n, v);
+    if (rect_index(n) >= 2) faces_follow(*this); // (a face's rectangle is a share of its parent's)
     if (n == "index" && is_select_box(*this)) select_box_layout(*this, true);
     // A text given directly replaces the one looked up by key.
     if (n == "text" && v.is_nil()) set_property("text", Value::string({}));
@@ -553,8 +556,11 @@ std::shared_ptr<script::Reference> common_member(const W& w, const std::string& 
         });
     if (n == "clearChildren" || n == "clearWindow")
         return fn([w, n](Vm&, const Value&, Args) {
-            if (n == "clearChildren") w->remove_children();
-            else {
+            if (n == "clearChildren") {
+                w->remove_children();
+                // A select box emptied starts again at its first row (0x2DB870).
+                if (is_select_box(*w)) w->set_property("index", Value::integer(0));
+            } else {
                 // The windows go; the faces (the box's own pictures) stay.
                 std::vector<W> gone;
                 for (const auto& c : w->children)
@@ -605,6 +611,7 @@ std::shared_ptr<script::Reference> LiveWidget::member(Vm& vm, const Value& self_
         return ref;
     }
     if (std::shared_ptr<script::Reference> r = vm.builtin_member(self_value, n)) return r;
+    if (vm.probing()) return nullptr;
     // Anything else of the program's is a stand-in, kept so a value assigned to it stays.
     return extras[n] = std::make_shared<script::Variable>(vm.stub_natives && !by_name_ ? vm.make_stub(data.type + "." + n) : Value{});
 }

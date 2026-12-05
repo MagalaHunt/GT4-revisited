@@ -7,6 +7,7 @@
 
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/menu/game_internal.h"
+#include "gt4r/menu/image_pack.h"
 #include "gt4r/formats/db/race_labels.h"
 #include "gt4r/menu/earlier_saves.h"
 #include "gt4r/menu/game_network.h"
@@ -1159,12 +1160,22 @@ void restore_saved_page(GameState& s) {
     if (s.major_menu_project == "gtmode" && s.major_menu_page != "TopRoot" && s.major_menu_page != "HomeRoot") s.major_menu_page.clear();
 }
 
+// The menus' language is the game's (MSystem's language is the game data's, Option +0x0C): a game loaded brings its own when
+// the disc's menus have it. The European disc's boot loads the game and asks for a language only when there is none.
+static void language_from_game(Runtime& rt, const GameState& s) {
+    if (!rt.lister()) return;
+    const std::string saved = s.option_text("language");
+    const std::vector<std::string> have = project_languages(rt.lister(), "boot");
+    if (std::find(have.begin(), have.end(), saved) != have.end()) rt.set_language(saved);
+}
+
 save::Result GameNatives::load_game() {
     GameState& s = state();
     const save::Result r = card().load(s);
     if (r == save::Result::Ok) {
         restore_saved_page(s);
         s.card.has_game_data = true, s.valid_game_data = true, saved_print = 0, prologue_from_state(*this), rt.options_changed();
+        language_from_game(rt, s);
     } else unreadable = true;
     return r;
 }
@@ -1247,6 +1258,7 @@ Value GameNatives::make_card_manager(Args a) {
         if (r == save::Result::Ok) {
             restore_saved_page(*s);
             s->card.has_game_data = true, self->saved_print = 0, prologue_from_state(*self), self->rt.options_changed();
+            language_from_game(self->rt, *s);
         } else if (!console) self->unreadable = true;
         return text(r == save::Result::Ok || r == save::Result::DeviceError || r == save::Result::InvalidFile ? save::result_name(r) : "");
     });
@@ -1415,6 +1427,12 @@ std::string course_attribute(Database& d, const std::string& course) {
     return units->at(u32(r[8]) | u32(r[9]) << 8 | u32(r[10]) << 16 | u32(r[11]) << 24);
 }
 
+int laps_without_request(const GameState& g, const std::string& sequence, bool prologue, int row_laps) {
+    if (!prologue && sequence == "single_race") return std::clamp(g.option_int("race_laps", 2), 1, 99);
+    if (row_laps > 0) return row_laps;
+    return sequence == "license" || sequence == "license_race" || sequence == "mission" ? 1 : 0;
+}
+
 void complete_race_request(Runtime& rt, RaceRequest& r) {
     const std::shared_ptr<GameNatives> n = g_natives_of(rt).lock();
     if (!n) return;
@@ -1439,10 +1457,14 @@ void complete_race_request(Runtime& rt, RaceRequest& r) {
     // Prologue's arcade races are their events': the grid (RACE +0x3E, 1 on "gt4p_dirt", the run
     // without opponents) and the laps (+0x43, 2), which its scripts do not set.
     // docs/formats/prologue.md "The menus".
-    if (d.db && d.db->prologue() && row.size() > 0x43) {
+    const bool prologue = d.db && d.db->prologue();
+    if (prologue && row.size() > 0x43) {
         if (row[0x3E]) r.max_entry = std::min(r.max_entry > 0 ? r.max_entry : 99, int(row[0x3E]));
         if (r.laps <= 0 && row[0x43]) r.laps = row[0x43];
     }
+    // Gran Turismo 4's Arcade single race runs the Options' Race laps (race_laps), not its row's laps (sample_entry_6: 2);
+    // its scripts do not set the laps. docs/formats/menu.md "Options".
+    if (!prologue && r.sequence == "single_race" && r.laps <= 0) r.laps = laps_without_request(s, r.sequence, false, 0);
     // The B-spec driver's book and the course's marks (0x468690: a label ending in "24" is looked up without it;
     // 0x433C10 finds the course's record, none: no marks).
     // The race's course flag (cond + 0xCBE7, 0x468A40; set by 0x34C7E0 from the course's attribute text, 0x447F08: its
@@ -1516,7 +1538,8 @@ constexpr u64 kTuneFill = 36, kTuneShown = 60;
 void shorten_tune_shop_wait(Runtime& rt, Vm& vm) {
     // (Widgets: their script's names are their members. The routine is the page's select box's.)
     const Value page = vm.lookup("GTmodeProject::TuningApplyRoot"), box = vm.lookup("GTmodeProject::TuningApplyRoot::ScrollBox::SelectBox");
-    const std::shared_ptr<script::Reference> slot = page.p && box.p ? vm.member(box, "dummyProgress") : nullptr;
+    const std::shared_ptr<script::Reference> slot =
+        page.p && box.p && vm.lookup("GTmodeProject::TuningApplyRoot::ScrollBox::SelectBox::dummyProgress").p ? vm.member(box, "dummyProgress") : nullptr;
     const std::shared_ptr<script::Function> was = slot ? slot->get(vm).as<script::Function>() : nullptr;
     if (!was || was->native) return; // (not loaded yet, or ours already)
     slot->set(vm, Vm::native("dummyProgress", [&rt, page](Vm& v, const Value&, Args a) {
@@ -1591,6 +1614,10 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
                 if (r->reader()(std::string("config/") + name + ".adc")) return text(name);
             return text("config-main");
         });
+        // Prologue's options ask the build (the show builds' "subaru" and "subaru-tms" have the network's pages; "prologue"
+        // Screen, Game, Sound, Pad and Default). Prologue's program answers "prologue" (SCPS-15055 v1.01: 0x113FB8, registered
+        // by 0x126860).
+        static_fn(*cls, "getVersionBranch", [](Vm&, const Value&, Args) { return text("prologue"); });
     }
     make_class(menu, "MSound")->construct = [n](Vm&, Args) { return n->make_sound(); };
     make_class(menu, "MOption")->construct = [n](Vm&, Args) { return n->make_option(); };
@@ -1937,7 +1964,16 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
             const u8 surface = row.size() > 0x10 ? row[0x10] : 0;
             return surface == 2 || surface == 3 ? version(a, surface == 2 ? 6 : 7) : text(a[0].to_string());
         });
-        static_fn(*cls, "GetDescriptionID", [](Vm&, const Value&, Args a) { return a.empty() ? text("") : text(a[0].to_string()); });
+        // GetDescriptionID(car) (0x12FEA8): the number of the car's description, its name row's last word (CAR_NAME_<language>
+        // +0x0C: the same in every language's table; 0 for a car with none); 0 for a car the database does not have.
+        static_fn(*cls, "GetDescriptionID", [d, n](Vm&, const Value&, Args a) {
+            db::SpecDb* db = d->get(n->config);
+            const db::Labels* labels = db ? db->labels("GENERIC_CAR") : nullptr;
+            const db::Table* names = db ? db->table("CAR_NAME_" + d->language) : nullptr;
+            const std::optional<u32> id = labels && names ? labels->id(arg_text(a, 0)) : std::nullopt;
+            const ByteSpan row = id ? names->row(*id) : ByteSpan{};
+            return number(row.size() >= 16 ? s32(r32(row, 12)) : 0);
+        });
         // PickUpEnemyCars(car, list, offset, range, count, dirt) (0x1308C8; game_opponents.h): [[car, paint], ...].
         GameNatives* np = n.get();
         static_fn(*cls, "PickUpEnemyCars", [d, np](Vm&, const Value&, Args a) {
@@ -2088,11 +2124,72 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         p->set("value", Value::number(0));
         return object_value(p);
     };
-    make_class(menu, "MGpb")->construct = [](Vm&, Args) {
-        auto p = std::make_shared<Object>("MGpb");
-        for (const char* nothing : {"load", "unload", "get"}) p->method(nothing, [](Vm&, const Value&, Args) { return Value{}; });
+    // The USB camera (EyeToy). Gran Turismo mode's USA dealers page asks it whether it is `connected` and offers the Nike
+    // dealer when it is (NationRoot's onInitialize); the dealer's check_camera asks the same, then opens the T-shirt page,
+    // EyetoyRoot, which gives the Nike One 2022 once its recognizer sees the GT T-shirt (step_eyetoy_face). The camera here
+    // is always connected and sees the shirt, so the car is there for every player through the game's own pages.
+    make_class(menu, "MEyetoy")->construct = [](Vm&, Args) { return object_value(make_camera()); };
+    // The T-shirt recognizer (EyetoyRoot's `gtshirt`, the camera face's `processor`): the page sets its thresholds and turns
+    // `recognizing` on once the page is up.
+    make_class(menu, "MGTShirt")->construct = [](Vm&, Args) {
+        auto p = std::make_shared<Object>("MGTShirt");
+        p->set("recognizing", Value::integer(0));
+        p->set("threshold", Value::integer(0));
+        p->set("threshold_pattern_base", Value::number(0));
         return object_value(p);
     };
+    // A pack of texts (MGpb, 0x29DBA8): MGpb(path) and load(path) read description/<language>/<language>_description.gpb
+    // (Gran Turismo mode's onLoad), unload() lets it go, get(name) is an entry's text ("%08d" of the car's description
+    // number) or nil when there is none or it is empty (0x29D9D0).
+    make_class(menu, "MGpb")->construct = [r = &rt](Vm&, Args a) {
+        struct Pack {
+            Bytes file;
+            std::optional<ImagePack> pack;
+        };
+        auto pack = std::make_shared<Pack>();
+        auto load = [r, pack](const std::string& path) {
+            pack->pack.reset();
+            pack->file.clear();
+            std::optional<Bytes> f = path.empty() ? std::nullopt : r->reader()(path);
+            if (!f || !ImagePack::is_pack(*f)) return;
+            pack->file = std::move(*f);
+            try {
+                pack->pack = ImagePack::parse(pack->file);
+            } catch (const FormatError&) {
+                pack->file.clear();
+            }
+        };
+        if (!a.empty()) load(a[0].to_string());
+        auto p = std::make_shared<Object>("MGpb");
+        p->method("load", [load](Vm&, const Value&, Args a) { return load(arg_text(a, 0)), Value{}; });
+        p->method("unload", [pack](Vm&, const Value&, Args) { return pack->pack.reset(), pack->file.clear(), Value{}; });
+        p->method("get", [pack](Vm&, const Value&, Args a) {
+            const ImagePack::Entry* e = pack->pack ? pack->pack->find(arg_text(a, 0)) : nullptr;
+            std::string s;
+            try {
+                if (e) s = pack->pack->text(*e);
+            } catch (const FormatError&) {
+            }
+            return s.empty() ? Value{} : text(s);
+        });
+        return object_value(p);
+    };
+}
+
+std::shared_ptr<Object> make_camera() {
+    auto p = std::make_shared<Object>("MEyetoy");
+    p->set("connected", Value::integer(1));
+    for (const char* attribute : {"mirror", "led_on", "led_off"}) p->set(attribute, Value::integer(0));
+    for (const char* nothing : {"initialize", "start_camera", "update_camera", "stop_camera", "finalize"})
+        p->method(nothing, [](Vm&, const Value&, Args) { return Value{}; });
+    return p;
+}
+
+void step_eyetoy_face(Runtime& rt, LiveWidget& face) {
+    const Value processor = rt.vm().attribute(widget_value(face.self()), "processor");
+    const std::shared_ptr<Object> shirt = processor.as<Object>();
+    if (!shirt || shirt->label != "MGTShirt" || !shirt->get("recognizing").truthy()) return;
+    rt.call_now(face, "onGTShirtRecognized", {rt.context(), face.get("x"), face.get("y"), face.get("w"), face.get("h")});
 }
 
 } // namespace gt4r::menu

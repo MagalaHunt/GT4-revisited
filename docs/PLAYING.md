@@ -3,7 +3,8 @@
 GT4 Revisited runs Gran Turismo 4 from your own disc image. This page says how to start, how to
 play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719) and Japanese
 (SCPS-17001) discs and the Japanese Prologue disc start the same way. The European disc asks for its language (English,
-Français, Deutsch, Italiano, Español) at every start, as the console does, and sets the units by it.
+Français, Deutsch, Italiano, Español) when there is no saved game and sets the units by it; a saved game keeps its
+language, and the options' Language changes it.
 
 ## Starting
 
@@ -109,7 +110,8 @@ vibration option), Modern (Automatic is Modern too: hits, rough ground, kerbs, s
 Turismo 4 original (the console's one level on the large motor, as the game sends it); *Steering (the game's own
 options)*: active steering, the GT FORCE and Driving Force steering type (Amateur to Simulation), the Driving Force
 Pro's power assist and force strength; the triggers' effects (a
-DualSense's brake resistance and the edge of grip under the throttle, an Xbox pad's impulse triggers); tilting a
+DualSense's brake resistance and a buzz under the throttle at the edge of grip, each with its strength, an Xbox pad's
+impulse triggers); tilting a
 controller to steer; for a wheel which of the console's wheels it is, how far it turns, and its force feedback (one
 setting with the game's own); what
 each control is bound to; the songs' controls; the menu buttons; and bars that show what the race reads. On a
@@ -128,7 +130,7 @@ rumble = auto            ; auto (Modern) | modern | original
 kind = driving_force_pro ; driving_force_pro (900 degrees) | driving_force (200 degrees)
 rotation = 900           ; how far your wheel turns, lock to lock, as its own driver has it
 [ffb]                    ; wheel, wheel_mode (auto | modern | original), strength, steering, spring, understeer,
-                         ; triggers, trigger_force, invert
+                         ; triggers, trigger_force, throttle_buzz, invert
 ```
 
 **Settings** (the home screen) has pages for the display, the sound, the controls, the disc and the saves, and the mods.
@@ -138,7 +140,8 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
   rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
   whether it is lowered while the GPU is too slow; the menus' cars and prizes at the screen's resolution or the
-  console's 640x448; the 3D renderer.
+  console's 640x448; showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
+  wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
 - *Audio*: the output device; the music's and the effects' volume, on top of the game's own options (both at 100% to start, so the
   game's own option levels are what plays); whether sounds behind you
   are sent as the console sends them (one side turned over, for a surround decoder) or plain. *Your music* (below).
@@ -173,6 +176,7 @@ dynamic_resolution = off ; on | off
 menu_models = screen     ; screen | console
 gpu = auto               ; auto | gles | gles_driver | off
 texture_packs = on       ; on | off
+showroom_wheels = on     ; on | off (phones and tablets: off)
 heat_haze = off          ; on | off (replays, as the three below)
 replay_vignette = on     ; on | off
 replay_trail = on        ; on | off
@@ -180,6 +184,7 @@ depth_of_field = high    ; off | standard | high
 [cameras]
 race_views = original    ; original | all
 in_car_shake = on        ; on | off
+last_view =              ; the last race's view (written by the game; with race_views = all, the next race starts in it)
 [audio]
 device =                 ; an output device's name; empty: the system's
 music_volume = 1.00
@@ -204,17 +209,34 @@ used or not for each disc, and where two change the same file the upper one of t
 down* on a mod's page write its `priority`). A texture pack's pictures (PNG, any size up to 4096 a side) are named by
 the texture they replace: *Save the game's textures* writes every car's, course's and figure's texture under that name
 (`gt4tool textures <disc> <folder> car/lod/fdeu0006` a few of them). Packs change what is loaded from then on. They replace
-the textures of the 3D models; the menus' pictures, the fonts and the race display are not replaced. Mods' cars are
-below; their events and liveries are not read.
+the textures of the 3D models, the menus' pictures and the race display's pictures; the fonts are not replaced. A menu or
+race display picture drawn larger than the original takes the original's place on screen. Mods' cars are below; their
+events and liveries are not read.
 
-**PCSX2 texture packs**: *Convert a PCSX2 texture pack* (on computers) makes a pack made for PCSX2's texture replacement
-into a mod. Choose the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
-`textures` folder itself. Beside the pack's `replacements/` it needs PCSX2's `dumps/` of the same pictures: PCSX2 names a
-picture after the console's video memory, so each is recognized by its original in `dumps/` (if a pack comes without
-them, turn on texture dumping in PCSX2 and play the parts of the game the pack covers). The pictures become the mod
-`pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures left out: the menus' pictures, the fonts and the
-race display (not replaced by packs), images the game composes while it runs, another release's textures where they differ
-from the disc in use, DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
+**PCSX2 texture packs** can be added in Settings > Mods. **Choose folder** registers the folder containing
+`replacements/` (or `replacements/` itself), so keep the folder available while the mod is on. **Choose ZIP**
+unpacks an archive into Mods, with no `mod.ini` required. The ZIP can have `replacements/` at its root or inside its
+only top-level folder. A ZIP of PCSX2's own `textures` folder works too: each `textures/<serial>/` holding
+`replacements/` becomes a mod named after the serial, as does a `<serial>/` holding `replacements/` inside the ZIP's
+only top-level folder. Only `replacements/` is unpacked; PCSX2's `dumps/` is left out. A pack's `replacements/` folder placed in a
+mod's folder (`mods/<name>/replacements/`) works too. Both PCSX2's current picture names and its older ones are
+recognized. The game lists the pack's pictures when it reads the mods folder (at start, on adding a pack, and on coming
+back to the game with the Mods page open) and reads each picture the first time its texture loads. Where two mods replace the same texture the upper one
+wins, whichever kind of picture each has; within one mod, a picture named the game's way wins over a PCSX2 one, and a
+PCSX2 picture that does not fit its texture gives way to the next one down. A menu picture larger than 4096 pixels a
+side is shown scaled down to that size.
+
+`gt4tool pcsx2-pack` also turns a PCSX2 pack into a mod of pictures named the game's way. Give it the pack's folder in PCSX2's `textures` folder (named after the disc's serial, `SCUS-97328`), or that
+`textures` folder itself. Only the pack's `replacements/` is needed: PCSX2 names a picture after the console's video
+memory as the game leaves it to draw the texture, and the converter names each of the disc's textures the same way, so a
+picture is recognized by its name (GT3 Revisited's MODDING.md, "PCSX2 texture packs", has the names' makeup). Pictures of
+textures the game changes or makes while it runs have names the disc's data does not give; a pack's `dumps/`, if it has
+one, adds those, each recognized by its original under the same name (turn on texture dumping in PCSX2 and play the parts
+of the game the pack covers to make them). Checked against PCSX2's own dumps of a race, five in six of the pictures PCSX2
+dumped are recognized by name. The pictures become the mod `pcsx2_<folder>`, turned on, whose `pcsx2-import.txt` lists the pictures
+left out: menu pictures, fonts and race display art (the converter covers 3D assets), images the game composes or
+changes while it runs that have no dump in the pack, another release's textures where they differ from the disc in use,
+DDS pictures (PNG only) and mipmap levels (`-mip1`...). PCSX2's alpha (128 = opaque) is converted,
 and a picture of part of a texture is placed into a picture of the whole at the same scale. From the command line:
 `gt4tool pcsx2-pack <disc> <PCSX2 textures/<serial> folder> <mod folder>`.
 

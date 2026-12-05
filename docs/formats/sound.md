@@ -354,8 +354,8 @@ what the 34 projects' scripts call:
 | `stopMusic()` | 0 | |
 | `fadeOutMusic([seconds = 1])` | 3 | the sequence's volume falls by 1 / (seconds x 60) an update, then it stops |
 | `fadeInMusic(group, [seconds = 1])` | 0 | as `keepMusic`, then raises the sequence's volume toward full from where it is: a sequence just started is at full already |
-| `startStream(kind, code)` | 5 | `kind` `"pcm"`: a piece of the streamed group `code` drawn at random; `"narration"`: `narration/<region>/<code>.ads` |
-| `startStreamEx(kind, code, [number = -1, [repeat = 0, [volume = 1]]])` | 15 | `number`: the piece (mod the group's count), -1 at random; with 0x1000 added, the file named `i_<file>` |
+| `startStream(kind, code)` | 5 | stops what the music plays, a sequence too (the sequenced music and the streams are one player: 0x2C3B60, Prologue's 0x23FAC0; a car bought plays `get_car` with the map's music stopped, and the map comes back at its next piece), then `kind` `"pcm"`: a piece of the streamed group `code` drawn at random; `"narration"`: `narration/<region>/<code>.ads` |
+| `startStreamEx(kind, code, [number = -1, [repeat = 0, [volume = 1]]])` | 15 | as `startStream`; `number`: the piece (mod the group's count), -1 at random; with 0x1000 added, the file named `i_<file>` |
 | `stopStream()`, `pauseStream(flag)`, `isPlayingStream()` | 107, 4, 2 | |
 
 **Which piece of a group.** Starting a group plays the piece after the one it played last
@@ -662,7 +662,9 @@ sides' crossfaded levels).
   clutch locks at the end of a shift (it is set to 12 there); 0x3F33A8 makes the flame's strength
   the parameter block's float +0x10DC while the byte is set, else 0. The flame object
   (0x3D6D30) starts its flames as the strength rises past 0.1 when the object's random number
-  (0x578598 on its seed +0x68) is not over it. +0x10DC is set when the car is built (0x360780 →
+  (0x578598 on its seed +0x68) is not over it; the same object draws them
+  ([model.md](model.md), "The exhaust's flame"). Ours: `race::ExhaustFlames`, which `CarSound`
+  steps and the race view draws from. +0x10DC is set when the car is built (0x360780 →
   0x3F3278) from the car's peak power in PS (0x34F3F8: the torque curve's kgf m × rpm / 716.2 at
   every 100 rpm, with the boost) by the table at 0x622320 (the 16 bytes before the views' gains):
   for the spec's kind byte +0x120 (0 a road car with its own muffler, 1 one with another muffler,

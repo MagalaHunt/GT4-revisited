@@ -47,7 +47,7 @@ japanese, korean, big5) holds the names; `UnistrDB` the units and short specific
 | Table | Rows x bytes | Contents |
 |---|---|---|
 | `GENERIC_CAR` | 722 x 24 | The cars; labels like `_117_coupe_68`. +0x00 the car's parts as sold {u32 row id, u32 table id 36}, +0x0C u16 model year, +0x11 u8 a kind the spec's byte +0x120 is made from, +0x13 u8 the car's category (2: a rally car, raised on loose courses; 2 .. 4 clear two spec bytes), +0x14 u8 copied into the spec ❓ the rest |
-| `CAR_NAME_<language>` | 804 x 16 | Per car id: four string numbers, the first the car's name |
+| `CAR_NAME_<language>` | 804 x 16 | Per car id: three string numbers of `<language>_StrDB`, the first the car's name, then +0x0C u32 the number of the car's description (the same in every language's table; 0 on 33 cars of the US disc: none; cars of one body share one, the Mitsubishi Eclipse GT '95 and the Eagle Talon ESi '97 number 5; [menu.md](menu.md) "The cars' descriptions") |
 | `CAR_VARIATION_<language>` | 722 x 8 | Per car id: the id of its rows in the paint table |
 | `VARIATION<language>` | 3,849 x 52 | A row per paint of a car, the rows of a car sharing an id; labelled `<model>_<n>`, where `<model>` names the car's files (`car/lod/<model>`, `car/menu/<model>`) |
 | `COURSE` / `COURSE_NAME_<language>` | 23 x 4 | The courses; the label is the course file's name (`capri` is "Amalfi") |
@@ -114,7 +114,7 @@ names, 41 `CAR_VARIATION`, 42 `VARIATION`.
 | `TURBINEKIT` (18) | +0x04 / +0x06 u16 the two factors; +0x09 the boost cap (0: no turbo); +0x0A .. +0x0F the six boost settings; +0x10 added to the rev limit, +0x11 to the shift limit |
 | `FLYWHEEL` (7), `CLUTCH` (8) | percentages: +0x03 of the engine inertia, +0x04 of the engine friction, +0x05 / +0x06 of the front / rear wheel inertia; `CLUTCH` +0x07 the clutch's torque byte |
 | `PROPELLERSHAFT` (8) | percentages: +0x03 of the engine friction, +0x04 / +0x05 of the wheel inertias, +0x06 / +0x07 of the shaft inertias |
-| `NOS` (8) | +0x00 u16 its capacity; +0x05 the default setting |
+| `NOS` (8) | +0x00 u16 its capacity; +0x05 the default setting, +0x06 / +0x07 the setting page's least and greatest (10 .. 50, 70 or 100 on the US disc); the setting stays on the car's sheet when the kit is taken off, and is read only while a kit is fitted |
 | `FRONTTIRE` (59), `REARTIRE` (57) | parts {row, table}: +0x00 the `TIRESIZE` row, +0x08 three `TIRECOMPOUND` rows and +0x20 three `TIREFORCEVOL` rows (for paved, loose and wet surfaces); the last byte (front +0x3A, rear +0x38) the tire's kind, 0 .. 12 |
 | `TIRESIZE` (4) | +0x00 aspect / 5, +0x02 rim (tenths of an inch; below 61: inches), +0x03 width / 5 mm |
 | `TIRECOMPOUND` (90) | +0x00 the wear rate, +0x01 grip x 100 (100 for the economy tire `gt4_ec` to 190 for `gt4_rq`), +0x02 the load curve (4 loads, 4 values), +0x0A the slip angle range of curve A, degrees, +0x0B curve A (8 + 8), +0x1B curve B (6 + 6), then for the slip ratio below zero +0x27 its axis, +0x2D curve C, +0x39 curve D, and above zero +0x3F, +0x45, +0x51 (6 each; the six bytes at +0x33 and +0x4B are not read); +0x57 three bytes |

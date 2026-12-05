@@ -259,18 +259,27 @@ to two cars when the open top is chosen. Offsets from the file's start:
   wheel is the mirror image: after the half turn the game also mirrors it front to back and
   swaps the culled face). The wheel set's extension record 0x800000 is a float d for the
   test of the eye being behind the wheel (0 on 768 cars, up to 0.31; -1 on nine: no test).
-  The wheel set's texture sets (9 on 715 cars; 15 on 72 ❓): 0, 1 and 2 the rim band of the
+  The wheel set's texture sets (9 on 715 cars; 15 on 72): 0, 1 and 2 the rim band of the
   three levels of detail, then a pair of face pictures per level, still and turning (3 / 4,
-  5 / 6, 7 / 8). A level's draw program asks the set's callback with the still set's number
-  (0x06 with id 3, 5 or 7, one case; checked on 786 sets) and draws the face through outside
-  slot 2.
+  5 / 6, 7 / 8). A level's draw program asks the set's callback with the still set's number n
+  (0x06 with id n, one case), the callback binds set n (still) or n + 1 (turning) to outside
+  slot 2, and the level draws the face through it. Every wheel model on the US disc asks an odd
+  n whose turning set follows it. 3, 5, 7 on every wheel of 714 sets; on the sets of 15 the
+  rear wheels ask 9, 11, 13, their own pictures, on 46 (`mazd0013`, the 787B: gold five-spoke
+  rear wheels behind covered front wheels), the right wheels (models 1 and 3) on 25, and `daih0017`'s rear
+  wheels 9 and 13; sets of fewer levels ask fewer (3 and 5 on the sets of 7), and those of 13 the
+  rear wheels' own 9 and 11 (test `disc_wheel_face_sets`).
 - **Wing**: no race car file carries one (+0x28 is 0 on all 807); fitted wings are the files
   `wing/lod/<name>`, `wing/menu/<name>`, `<name>` the `WING` row's label (`p001` .. `p021`; a
   car's record keeps the part at +0x100). The race model's wing (RaceCarModel vf20, 0x390340):
   no name: callback 47 reads 0 (as built); an empty name: 2 (the spoiler taken off); a name:
   the set loaded (0x454378) and 1. The draw (0x4533A8, before the body) multiplies by
   translate(parts block +0xD0) and scale(+0xDC / 2) and draws the set's model 0. R34: (0, 1.10,
-  2.03), 1.6 wide.
+  2.03), 1.6 wide. A wing set is only the blade and its end plates (`p010`: 62 triangles); the
+  stays are the car's own, a shape of its body that callback 47's case 1 draws with culling off
+  (0x2E) and the common tail of the three cases after it (`mits0009`: 16 triangles, two flat
+  stays at x = -+0.48 from the boot to y = 1.10, the wing's place), so each is seen from both
+  sides.
 - **Fitted wheels**: the files `wheel/lod/<name>` (race) and `wheel/menu/<name>` (showroom),
   `<name>` the `WHEEL` row's label (`bbs_001w`, ...; a car's record keeps the part on each sheet
   at +0xF0, the wheel chosen for the sheet's front tires' category). They have the wheel set's
@@ -325,9 +334,17 @@ Offsets inside the block are from the block's start; the offsets it holds are fr
   views. 🔎 Which driving view takes which mount has not been read.
 - **Suspension link** (0x38 bytes): three points of 0x10 bytes, `f32 x3, s16 kind, s16 index`:
   kind 0 a point of the body, 1 a point in wheel `index`'s frame (the frame callback 11 + index
-  sets), 2 a point in link `index`'s frame. The game builds a matrix per link each frame (at
-  most 16): origin at the first point, x axis towards the second, the third fixing the roll;
-  the body's program draws the link's part under it (callback 20 + link).
+  sets), 2 a point in link `index`'s frame. The game builds a matrix per link each frame
+  (0x4517E0, at most 16, in the file's order, so a link's points may use an earlier link's
+  frame), in the body's frame (0x451670): origin p0 at the first point, **x** = the unit vector
+  from p0 to the second point, **z** = the unit vector of x × (third point − p0), **y** = z × x
+  (rows x, y, z, p0). A wheel's point goes through the frame callback 11 + index sets (steps
+  1-4 below). The body's program draws the link's part under it (callback 20 + link). Six cars
+  have links, their `menu` and `lod` files alike: `chry0001` 8, `cthm0001` 8, `ford0013` 12,
+  `jay_0001` 13 (the Tank Car: its front beam axle is link 12, from the left wheel's frame to
+  the right's), `nike0001` 4, `toyt0030` 4 (test `disc_suspension_links`). The race view and
+  showroom here: each link's shapes an item of their own (`race::link_frames`), with the wheel
+  frames' camber left out as for the brake parts.
 - **Parts block** (0x100 bytes): the cockpit's places the driver's posture reads (below, "The
   driver in the car"), `+0xD0 f32 x3` where a fitted wing goes, `+0xDC f32` its width (the wing
   model is drawn scaled by half of it).
@@ -356,7 +373,7 @@ switch reads; ids not listed do nothing and read 0. Uses counted on the 807 `car
 | 20-35 | six open-wheel cars (one case) | Multiplies by suspension link id - 20's matrix, reads 0 |
 | 36-39 | all | Draws wheel id - 36: model id - 36 of the wheel set (the fitted wheel's set when one is fitted) |
 | 46 | 785 | Binds the wheel set's last texture set (the far level's turning face) to outside slot 2: the body's far level draws its wheels as shapes of its own with that picture (`0x50 2`) |
-| 47 | 588 (3 cases) | **Stock spoiler / wing**: 0 as built, 1 a wing is fitted (the game draws the wing set before the body, at the parts block's place), 2 the spoiler taken off |
+| 47 | 588 (3 cases) | **Stock spoiler / wing**: 0 as built, 1 a wing is fitted (the game draws the wing set before the body, at the parts block's place; the case draws the car's stays for it, with culling off), 2 the spoiler taken off |
 
 The second entry point (level of detail, command 0x07; 0x4539A8): a level forced by the race
 when model +0x8C is not negative (-1 when made); else, with T the car's threshold (model +0x90:
@@ -385,6 +402,15 @@ of depth, level 1 to 32.8 m, level 2 beyond. (The race view here: K = 721.2 / ta
 lens's angle across a 4:3 picture, calibrated on the chase view, which this race view draws at
 90 degrees 🔎 the lens itself is judged: camera.md.)
 
+**Showroom wheels in races** (ours; `[video] showroom_wheels`, Settings → Display → Showroom wheels in races): level 0's wheels
+and tires are the showroom model's (`car/menu/<model>`: its wheel set's four models and its tire sets, reshaped for the
+car's tire size as the race's are), a fitted wheel's `wheel/menu/<label>` (the race's `wheel/lod/<label>` when it has
+none), on the race body and in the same places; level 1 and the far level keep the race's
+(`CarVisual::Options::showroom_car`, `showroom_wheel`). The showroom rim has no turning picture: while the race would show
+the turning one, it is drawn as copies of itself turned back about its axle over the last step's turn
+(`render::DrawItem::spin_turn`, with its filter's mask from the rim's disc and the tire's inner ring), plain where the
+renderer has no such copies (OpenGL ES).
+
 **The far level** (level 2) draws the wheels as shapes of the body, binding with callback 46
 the wheel set's last texture set (its far level's turning face) to slot 2; no wheel or brake
 callback runs there. (The race view here: that set appended to the body's lists for the build.) A wheel set's callback: the forced level, else the default
@@ -406,7 +432,9 @@ not been read.
 
 Per wheel i (0 front left, 1 front right, 2 rear left, 3 rear right; side = i & 1) the model
 keeps: hub position, spin, steering and camber angles (degrees), spin speed, tire width W, tire
-radius R, rim radius r. Callback 11 + i then multiplies the body's matrix by, in this order:
+radius R, rim radius r. The body's program draws a wheel where it calls callback 11 + i, and
+only there. Callback 11 + i then multiplies the program's matrix there (on all but three bodies
+the body's own) by, in this order:
 
 1. translate(hub)
 2. rotate about y by the steering angle
@@ -433,6 +461,14 @@ Callback 15 + i goes on:
 and callback 36 + i draws the wheel model in the same matrix (with the culled face swapped
 for `SYM`). Command 0x58 after each ends the scaling.
 
+Three bodies (`menu` and `lod` alike; test `disc_wheel_callbacks`) do not call all four: the
+three-wheelers, `benz0001` (the Benz Patent Motor Wagen) and `daih0017` (the Midget), call no
+11 + 1, so their one front wheel is wheel 0, in the middle (their front tread is 0); `dmlr0001`
+(the Daimler Motor Carriage) calls no 11 + 1 and calls 11 under translate(0.58, 0, 0), its front
+half track: its wheel 0 model is the whole front axle, both wheels, about 1.4 m across, around the
+model's x = 0, drawn once in the middle. The race view and showroom here draw only the wheels
+the body calls, each under that matrix (`mdls::RegisterReads::callbacks`).
+
 Callback 11 + i's value: with the eye taken into the frame after step 4 (x negated on the
 right, so +x runs inwards from the outer face), 1 when x > -d r and the eye's distance from
 the axle is at most R (1 + x / (d r)), d the wheel set's extension float (d = 0: whenever
@@ -457,8 +493,9 @@ Where the values come from:
   height, so the tire stands q below the body's underside, on the road. y is then limited to
   (info +0x58 / +0x5C) - R: the tire does not go through the arch. From the database (as the
   simulation reads it 🔎 not run against the original): wheelbase `CHASSIS` +0x04; half
-  track = (tread - 2 x offset) / 2, tread `RACINGMODIFY` +0x02 / +0x04 (u16 mm), offset
-  +0x13 / +0x14 (s8 mm); ride height `SUSPENSION` +0x04 front, +0x0A rear (u16 mm). R34:
+  track = (tread - 2 x offset) / 2, tread `RACINGMODIFY` +0x02 / +0x04 (u16 mm; 0 the
+  three-wheelers' front: one wheel in the middle), offset +0x13 / +0x14 (s8 mm); ride height
+  `SUSPENSION` +0x04 front, +0x0A rear (u16 mm). R34:
   treads 1480 / 1490, no offset, ride height 130, 245/40R18 (R 0.327, r 0.229): hubs at
   (-+0.740, 0.197, -1.3325) and (-+0.745, 0.197, 1.3325), free to rise to y = 0.284 / 0.328.
   `CHASSIS` +0x12 / +0x14 is the width across the tires the half track is cut down to on
@@ -499,8 +536,18 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
 - **Body**: the wing (callback 47's state 1), then model 0 with the callback above. The body's
   level of detail is the first 0x07 switch at the program's top level (size 3). `car/lod` is
   the race's file, `car/menu` the showroom's.
-- **Shadows**, in a frame of their own (a position and angles the sponsor gives: the road
-  under the car), lifted 0.02 m, with a depth bias:
+- **Shadows** (0x451D18), in a frame of their own that the sponsor gives (`RaceCarParamSponsor`): its place (virtual 8)
+  the car's point below its body's place (car + 0x894: [photo.md](photo.md)), its angles (virtual 7) the car's heading
+  and two tilts, car + 0x678 and + 0x67C, which 0x35D350 makes from the four wheels' ground heights (front pair against
+  rear, left pair against right; 🔎 the measures they are divided by not followed): one flat plane through the ground
+  under the tires, off the road as on it. In that frame the shadows are lifted by the sponsor's virtual 16 (0.02 m), and
+  the projection is changed for them (0x452418 then 0x49AB58): its near and far planes are taken from it, each moved
+  0.008 m further out, and it is made again from those. The shadows' depths therefore come out as those of points
+  nearer the eye: a point d from the eye gets about the depth of one d x n / (n + 0.008) away, n the view's near
+  plane (0.1 m for a car's own cameras, [camera.md](camera.md): 7.4% of the way to the eye, 0.4 m at 6 m), which
+  keeps the shadow whole over ground that rises a few centimetres above the plane. A wall or curb nearer the eye than
+  that shows the shadow through it too. The showroom's draw (0x451EE0) makes the same projection change with 0.005 m
+  and lifts 0.02 m. The race draws the shadows after the course and before any car. Drawn:
   - model 1 flattened onto y = 0 along the light: x += lx x y, z += lz x y, y = 0, (lx, lz)
     the race's light vector taken into that frame; colour offset = the race's shadow colour,
     alpha = shadow alpha x a second factor;
@@ -510,8 +557,24 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   ❓ The light vector and shadow colour are globals of the race (0x8465A0, 0x8465B0); their
   source in the course has not been read. The race view here takes the shared engine's fields
   of `Env0` for them (+0xA60 colour, +0xA6C alpha, +0xA70 / +0xA74 / +0xA78 direction and
-  length) and for model 1's second factor the lit shade factor +0xAB0 over the picture's scale
-  +0x38 (2.0 / 2.0 on Tsukuba: taken at face value the shadow comes out solid black) 🔎 by eye.
+  length) and for model 1's second factor the lit shade factor +0xAB0 at face value (2.0 on Tsukuba), each car's
+  share of it where the road is shaded (`CarLight::shadow`), the alpha held at 1 past it. ✔ In a PCSX2 GS dump of
+  the original (Tsukuba by day, a chase view): the two shapes go to the GS in one draw state, model 1's vertices then
+  model 2's, with alpha 107 / 128 inside model 1 and 53 / 128 inside model 2 (both falling to 0 at their outer edges):
+  2.0 to 1, the lit factor at face value (over +0x38 it came out half as dark). The state: untextured, Gouraud, fogged
+  (FGE), color (0, 0, 2), ALPHA (Cs - Cd) x As + Cd, no destination alpha test (DATE 0) and the frame's alpha not
+  written (FBMSK 0xFF000000), depth tested GEQUAL and not written (ZMSK). No pixel is covered twice by one shape's own
+  triangles; where model 2 lies over model 1 both blend, darker there.
+  Here the plane is the one through the ground under the four wheels (`race::wheel_ground`): under each tire's lowest
+  point, at the simulation's ground height for the wheel (`WheelState::ground`, its ground record's height, kept from
+  the last find while the record misses), as the game's frame takes them. A state without them (a replay file, the
+  rail simulation, a film) takes the road's height there (the highest surface at or below the wheel's center), and
+  the tire's lowest point where no road lies under it. So a car in the air leaves its shadow on the road; lifted 0.02 m, and the projection change is made by drawing
+  the shadows scaled toward the eye by n / (n + 0.008) (`CarVisual::ShadowView`): the same picture with the depth of
+  the projection's change when its far plane is far away, n the view's near plane (the mirror's 0.1 m); they are drawn
+  in the list's order, after the course and before the cars, so a car covers them. ✔ Motegi West, the car stopped on
+  the grass of the verge: the shadow whole under it, which broke up in patches without the change; on the road and by
+  the wall beside the verge as before.
 - (The race view here: the lamp lists go to the shared engine's car lamp glows with the lamp's
   first axis, its third axis as the viewing axis, its place, half sizes and test point; the
   glow's color white for the first list and red for the other two 🔎 by eye, the record's own
@@ -532,6 +595,54 @@ brake state, the per-wheel values and the lamp level into the model; drawing is:
   (+0x68), less the period when past it; k = trunc(t / spacing), 0 from the pattern's count on; t' = t - k x spacing,
   0 past the flash's length; else 1 - x² for x = t' / (length / 2) - 1. ✔ Ours by picture: the pace car's roof bar and
   rear lamps flashing in B-5 and with the car alone at Tsukuba (a daytime course).
+
+### The exhaust's flame (`race/after_fire.mdl`)
+
+The afterfire the player hears is the flame they see: one object per car (the sponsor's, its vf2 0x3D6C18 to start,
+vf3 0x3D6D30 to step) decides both, and the sound takes its "started" latch ([sound.md](sound.md), "The afterfire").
+
+**The object** (sponsor +0x10..+0x6B): four flames of {t, size, roll, rate, on} (0x14 bytes each from +0x10), the
+strength's last state (+0x60), the latch (+0x64) and a random seed (+0x68, 0x54321098 at the start, all flames off).
+
+**A step** (RaceCarModel::vf3 0x390C90 steps it by 1/60 s a frame): the strength s (0x3F33A8: the car's chance while
+the shift's moment is set, else 0); *rising* = s > 0.1 now and not last step (the state is kept). On a rise a random
+number r is drawn, and the rise starts nothing when s < r. Then for each of the four flames in order:
+- an **on** flame: t += step × rate; past 1 it goes off (t = 0).
+- an off flame, on a rise that starts: on; rate = 1 / (0.1 + 0.1 r₁) (it lasts 0.1 .. 0.2 s); t = −rate × (0.01 + 0.02 r₂)
+  (it shows 0.01 .. 0.03 s late); roll = 360 r₃ degrees; size = 0.8 + 0.4 r₄; the latch set. (r₁ .. r₄ drawn in that
+  order, so every flame that was off starts together, each with numbers of its own.)
+
+The latch is read and cleared by the sound (0x3D6F30, from 0x3B6B78).
+
+**The random number** (0x578598 on the seed): seed = seed × 17 + 17 (32 bits); v = seed xor (seed rotated 16 bits);
+the float is v / 2³² with the bit after v's top bit dropped: for v's top set bit h, 2^(h − 32) × (1 + m), m the bits
+below h − 1 as a fraction of 2^(h − 1), kept to 23 bits (0 for v = 0). Always under 1.
+
+**The draw** (0x452AC8 through RaceCarModel::vf28; the model set `race/after_fire.mdl`, loaded at 0x3EFB78): the car
+info's exhaust ends (+0x38), end i showing flame i mod 4 (its t, size, roll); nothing for a flame with t ≤ 0. Two passes,
+with the same callback (GT4Model::CarModel::AfterFireCallback, 0x452F28): asked for id 0 it answers int(6 t) and sets the
+morph weight (0x35 / 0x4C: the render state's +0xC30) to 6 t − int(6 t), clamped to 0 .. 1.
+- **The flame** (model 0): in the body's frame (the car model's own matrix), moved to the end's position, turned about
+  y by atan2(dx, dz) and about x by −asin(dy) (degrees, d the end's direction), so the model's +z runs along d, then
+  about z by the roll, scaled by the course's flame size (`Env0` +0x17C4) × size. The model: a flame along +z from
+  the end; its program switches on id 0 between six shapes (0 .. 5), each with two key shapes it blends by the morph
+  weight, each frame's second key its next's first, so over its life the flame grows smoothly from 0.04 m long to 1 m
+  (0.07 m to 0.34 m to a side).
+- **The glow** (model 1): in the car's ground frame (the sponsor's vf8 point and vf7 angles: the body's axes at the
+  point a film's CPRM virtual 8 gives, under the body), lifted 0.02 m with the depth bias the shadows take (0x452418),
+  moved to (x, 0, z) of the end, turned about y by atan2(dx, dz) only, scaled by the course's glow size (`Env0` +0x17C8)
+  × size. The model: a quad on y = 0, 1.12 m across, from 0.19 m in front of the end to 0.94 m behind it, with six
+  shapes (6 .. 11) chosen and blended the same way (the same quad in each).
+- Both under the course's flame color, `Env0` +0x17B4 .. +0x17C0 (RGBA; 0x8465C8, set at 0x398718), the sizes at
+  0x8465D8 / 0x8465DC; when the RGBA is all 0 the six values read 1 (0x397C38). Every course on the US disc looked at (Tsukuba,
+  Nürburgring, Deep Forest, Seoul, Grand Canyon, High Speed Ring) has 0.52, 0.47, 0.45, 1 and sizes 1, 1: about 1 under
+  the race picture's scale of 2.
+- Both models' programs set the blend to ALPHA 0x48 (Cs × As + Cd): the flame and the glow add to what is behind.
+- (The race view here: the flames are stepped by each car's sound (`CarSound`, once a 1/60 s step, and again from their
+  start in a replay of the run, from its recorded inputs), so the flame drawn is the one heard; the glow's ground frame is the plane on the road under
+  the wheels that the shadows take; the morph weight in 8 steps; the course's color multiplies the vertex
+  colors. ✔ By picture: the Camaro LM Race Car's two side exits and the M3 GTR's right one at Tsukuba, on upshifts at
+  full throttle, the flame and its glow on the road for about 0.15 s. Not compared with the original's picture.)
 
 ### What a car's script reads
 

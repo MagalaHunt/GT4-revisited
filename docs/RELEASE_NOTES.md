@@ -1,3 +1,70 @@
+# GT4 Revisited 0.1.4
+
+Fixes from testers' reports, on GT3 Revisited 0.9.3's engine. How to start: [PLAYING.md](PLAYING.md).
+
+- PCSX2 texture packs load where they are: Settings > Mods > **Add a PCSX2 texture pack** asks for the pack's folder, with nothing copied or converted. A pack needs only its `replacements/` folder; PCSX2's dumps are not needed
+- Races: an event's opponents are its own, not the last race's entries, and its laps are its own after a championship (a championship's 2 laps no longer carried into later events)
+- License tests: a test chosen after **Next Test** drives its own car with its own parts and settings; the best run's ghost follows its run from a moving start (it drove off onto the grass)
+- Race display: the suggested gear fades in before a corner and blinks while braking for it; the shift lamp lights at the gearbox's up-shift point and blinks; the speedometer's needle passes over the odometer
+- Settings > Display > **Showroom wheels in races**: cars up close in races have the detailed rims and tires of the car menus, with a spinning rim blurred (on by default, off on phones and tablets)
+- Cars: the Benz Patent Motor Wagen and Daimler Motor Carriage stand on their own wheels (a wheel stood off to the side); each wheel shows its own face (the Mazda 787B's gold rear wheels); wheels' reflections no longer flash white on the spokes
+- Race: a car in the air leaves its shadow on the road under it, and car select's shadow is evenly dark under the tires
+- Race: other cars hide the lamp glows behind them (headlamps, tail lamps and street lamps no longer shine through other cars)
+- Race: the in-car view no longer draws its own car's shadow as a dark patch at the bottom of the picture
+- Replays: the in-car and chase cameras no longer snap backward for a frame at the trackside cameras' cuts
+- Tune shops tune their sub-tuners' cars: NISMO cars at Nissan's, TRD cars at Toyota's
+- Arcade: opening another maker's cars after a long list no longer stops with a script error
+- Sound: the map's music stops for the car purchase fanfare
+- Japanese and Korean discs: the dealers' and garage's tool tip scrolls the car's description (L3 holds it)
+- Europe: a saved game keeps its language, and Options' Language no longer leaves a black screen
+- DualSense: the throttle trigger's buzz holds steady near the grip limit instead of kicking the trigger, with its own strength slider under Controls
+- Android: the game tells the system each frame's work, so it can raise the CPU clocks when frames run late
+- Discord: Settings > Disc & saves > *Show what you're playing* (desktop) shows "Playing GT4 Revisited"
+
+### From GT3 Revisited's engine (0.9.3)
+
+The engine changes that reach GT4 Revisited:
+
+- PCSX2 texture packs: pictures recognized by their PCSX2 names, and packs loaded on demand. By Matthew Pulsipher and @sxdot ([GT3 Revisited #605](https://github.com/matt-pulsipher/GT3-revisited/pull/605), [#608](https://github.com/matt-pulsipher/GT3-revisited/pull/608))
+- Throttle trigger: a held, lighter buzz and its strength setting. By Matthew Pulsipher ([GT3 Revisited #610](https://github.com/matt-pulsipher/GT3-revisited/pull/610))
+- Car reflections over glass are weighted correctly where two masked passes cover a triangle. By @gtpdz ([GT3 Revisited #607](https://github.com/matt-pulsipher/GT3-revisited/pull/607))
+- Replay picture (Film 448p / 720p) renders until each frame's time is up. By @gtpdz ([GT3 Revisited #600](https://github.com/matt-pulsipher/GT3-revisited/pull/600))
+- Faster frames: the last picture is copied only when a draw reads it, and with MSAA on the post passes draw straight into the final picture. By @takamorita ([GT3 Revisited #601](https://github.com/matt-pulsipher/GT3-revisited/pull/601), [#602](https://github.com/matt-pulsipher/GT3-revisited/pull/602))
+- PAL discs: the status bar's day counter stays in place while a popup opens. By Matthew Pulsipher ([GT3 Revisited #606](https://github.com/matt-pulsipher/GT3-revisited/pull/606))
+
+# GT4 Revisited 0.1.3
+
+Fixes from testers' reports, on GT3 Revisited's engine (0.9.2 and the changes after it). How to start: [PLAYING.md](PLAYING.md).
+
+- Gran Turismo 4 Korea (SCKA-30001) runs as its own release: its region, memory card folder, units and music, in place of an unverified US disc
+- Pit stops: the PIT STOP menu's tire and fuel choices reach the stop (the stop fitted the tires already on the car and took the default fuel)
+- Races start in the view the last race was left in, and the saved game keeps it
+- Endurance events run their full laps past 99 (the Suzuka 1000km's 172, the Fuji 1000km's 228)
+- Arcade: a single race runs the laps set in Options
+- Online: tuned garage cars race (the body's stiffness work, ASM or TCS off, a set final drive), and so does a car whose nitrous kit was taken off
+- Cars: a fitted wing's stays show from both sides (the wing no longer looks like it floats); the suspension links' parts draw on the six open-wheel cars that have them (the Tank Car's front axle)
+- Race: flames from the exhaust on a full-throttle upshift, with a glow on the road under them
+- Replays: every race's replay is the race run again from its inputs, whatever its length (an endurance race's whole), with its hits and the pit crew; saved replays are small. Replays saved by earlier versions can no longer be played
+- Race: a car's shadow stays whole on rough ground beside the road
+- Race: the cars' reflections are drawn whole every frame (at speed they lagged and broke into patches, most on phones)
+- Courses play their textures' color animations: blinking signs and lights, and the start signal
+- Grand Canyon (license tests A-11 and B-11, its events) runs at full speed
+- Replays: Display mode shows the race display, not only the meters
+- Chase view: turning the right stick through straight down no longer swings the camera round past the car's side
+- License tests: the information box's text scrolls with up and down
+- Photo Travel shows the cars' showroom models and wheels
+- Menus: the Nike One 2022 can be obtained, and script stand-ins that long menu flows reached are filled in
+- Controls: a binding waits for every input to be let go, and Delete clears one
+
+### From GT3 Revisited's engine (the changes after 0.9.2)
+
+The engine changes that reach GT4 Revisited:
+
+- Car models: an option that draws parts made with culling off from both sides, which the wing stays use. By Matthew Pulsipher ([GT3 Revisited #582](https://github.com/matt-pulsipher/GT3-revisited/pull/582))
+- With anisotropic filtering on, long thin textures such as guard rails no longer go dark in a band when seen nearly end-on. By @gtpdz ([GT3 Revisited #594](https://github.com/matt-pulsipher/GT3-revisited/pull/594))
+- With MSAA on, the cars' reflections no longer flicker on some phones and tablets (Adreno 650). By @gtpdz ([GT3 Revisited #590](https://github.com/matt-pulsipher/GT3-revisited/pull/590))
+- Cars on some phones and tablets (Adreno 650, Vulkan) no longer show wrong shading across whole triangles and patchy reflections. By @gtpdz ([GT3 Revisited #596](https://github.com/matt-pulsipher/GT3-revisited/pull/596))
+
 # GT4 Revisited 0.1.2
 
 Fixes from testers' reports, on GT3 Revisited 0.9.2's engine. How to start: [PLAYING.md](PLAYING.md).

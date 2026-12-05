@@ -613,6 +613,16 @@ SDL_AppResult App::iterate() {
 #if GT3R_XR
     if (const std::optional<SDL_AppResult> r = xr_begin_frame()) return *r; // (the headset's frame: app_xr.cpp)
 #endif
+    // The last frame's work on this thread, against three quarters of a frame at the rate the frames are shown: the rest is the
+    // GPU's, the driver's threads' and the display's. (Not with a headset, which paces the frames, nor with no display.)
+    {
+        bool hinted = !run_.windowless;
+#if GT3R_XR
+        hinted = hinted && !xr_;
+#endif
+        const double rate = frame_limit_ > 0 ? frame_limit_ : refresh_rate();
+        performance_hint_.frame(hinted && rate > 0 ? int64_t(0.75e9 / rate) : 0);
+    }
     const Uint64 now = SDL_GetTicksNS();
     const double wall_ms = double(now - last_ticks_) / 1e6; // since the last frame (since its wait, where the frames are held to a pace)
     double dt = std::min(wall_ms / 1e3, 0.1);
@@ -922,7 +932,9 @@ SDL_AppResult App::event(const SDL_Event& e) {
 #if GT3R_XR
     if (xr_) mirror_pointer(local);
 #endif
-    if (touch_ui_ && !screen_takes_touch(local) && touch_.event(local)) return SDL_APP_CONTINUE; // a finger on the on-screen controls
+    static const std::vector<gt3r::UiRect> kNone;
+    if (touch_ui_ && !screen_takes_touch(local) && touch_.event(local, ui_ ? ui_->touch_first() : kNone))
+        return SDL_APP_CONTINUE; // a finger on the on-screen controls
     if (!scripted_) pointer_.event(local); // (a scripted run's mouse is its script's)
     if (!screens_.empty()) screens_.back()->on_event(*this, local);
     return SDL_APP_CONTINUE;

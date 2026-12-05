@@ -1,4 +1,5 @@
 #include "gt4r/menu/runtime.h"
+#include "gt4r/menu/stand_ins.h"
 #include "gt4r/photo/film.h"
 
 #include "gt4r/menu/game_network.h"
@@ -36,8 +37,8 @@ constexpr const char* kCommonProject = "cursor"; // the cursor and the dialogs e
 
 // The program's key table (US 1.01: 0x6192A0, pairs of pad mask and code). The codes of the
 // buttons other than the directions, accept, cancel and start are named for what the scripts
-// do with them. 0x100 L1, 0x200 L2, 0x800 R1, 0x1000 R2 (the photo page's help names what they do, the
-// photo preview's "L1 R1 Zoom" reads 0x100 and 0x800); ❓ which buttons give 0x40000 and 0x80000.
+// do with them. 0x100 L1, 0x200 L2, 0x800 R1, 0x1000 R2 (the menu port's table, 0x64D2A0; the photo preview's "L1 R1 Zoom"
+// reads 0x100 and 0x800); 0x40000 is L1 and R1 held together, 0x80000 and 0x100000 hold three or four buttons at once.
 struct KeyCode {
     Key key;
     const char* name;
@@ -113,6 +114,7 @@ Runtime::Runtime(FileReader read, Config config) : read_(std::move(read)), confi
         return std::nullopt;
     });
     vm_->stub_natives = true; // what is not written stands in and is counted
+    vm_->stub_allowed = [](const std::string& what) { return known_stand_in(what) != nullptr; }; // (StubMode::Fail)
     install_natives();
 }
 
@@ -123,6 +125,12 @@ Runtime::~Runtime() {
     watchers_.clear();
     pages_.clear();
     render_context_ = {}, update_context_ = {};
+    // (A diagnostic: GT4R_STUB_LOG=<file> gets each runtime's stand-ins, "count<tab>name" a line, appended.)
+    if (const char* to = std::getenv("GT4R_STUB_LOG"); to && *to && !vm_->stub_uses.empty())
+        if (std::FILE* out = std::fopen(to, "a")) {
+            for (const auto& [what, n] : vm_->stub_uses) std::fprintf(out, "%u\t%s\n", n, what.c_str());
+            std::fclose(out);
+        }
     vm_.reset();
 }
 
@@ -211,8 +219,9 @@ void Runtime::install_natives() {
             m->method("getUpdateContext", [r](Vm&, const Value&, Args) { return r->update_context(); });
             return object_value(m);
         }));
-        // The widget classes themselves, registered by name.
-        for (const char* cls : {"MBlurFace", "MButton", "MCarFace", "MColorChipFace", "MColorFace", "MColorWindow", "MComposite", "MEyetoyFace", "MFBox",
+        // The widget classes themselves, registered by name (Prologue's MenuClassDefine names the grid box MBox, the later
+        // programs' MMBox).
+        for (const char* cls : {"MBlurFace", "MBox", "MButton", "MCarFace", "MColorChipFace", "MColorFace", "MColorWindow", "MComposite", "MEyetoyFace", "MFBox",
                                 "MFlashFace", "MFrameImageFace", "MGraphFace", "MHBox", "MImageFace", "MInputNumberFace", "MInputTextFace", "MListBox",
                                 "MLoggerFace", "MMBox", "MModelFace", "MOptionMenu", "MPhotoMapWindow", "MPhotoRenderFace", "MPhotoViewFace",
                                 "MProgressFace", "MProject", "MRaceCourseMapFace", "MRootWindow", "MScaleBar", "MSceneViewFace", "MScrollArrow",
@@ -633,7 +642,11 @@ bool Runtime::advance() {
         game_->next_menu_project = "labomode", game_->next_menu_arg.clear();
         game_->menu_result.clear();
     }
-    const std::string next = game_->next_menu_project;
+    // The menu sequence runs the project named next (0x108224 with Status + 0x3A368 + 0x54), which holds the running
+    // project's name until a script asks for another: a project that ends asking for none runs again (the options after a
+    // language is chosen, in that language).
+    std::string next = game_->next_menu_project;
+    if (next.empty() && sequence_ == "menu" && (game_->next_sequence.empty() || game_->next_sequence == "menu")) next = project_name_;
     if (next.empty()) return false;
     // What the scripts read of where they came from.
     game_->last_menu_project = project_name_;
@@ -700,8 +713,9 @@ void Runtime::finish() {
         game_->race_session.license_open = race->sequence == "license";
         start_quick_work(*this, *race);
         // What the race's side reads of the request that the scripts do not set themselves (game().race: RaceScreen, the
-        // result routines): the garage car's place, the B-spec driver's book and the course's marks.
-        game_->race.garage_slot = race->garage_slot;
+        // result routines): the car raced (a test's own, a garage car), the garage car's place, the B-spec driver's book and the
+        // course's marks. (Not the car of the race before: a test run by Next Test leaves its car in the request.)
+        game_->race.car = race->car, game_->race.garage_slot = race->garage_slot;
         game_->race.bspec_book = race->bspec_book, game_->race.bspec_course_marks = race->bspec_course_marks;
         game_->race.bspec_course_known = race->bspec_course_known;
     }

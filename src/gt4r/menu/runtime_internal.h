@@ -96,6 +96,7 @@ void widget_focus_entered(Runtime& rt, LiveWidget& w);
 // Sizes and places a page's widgets that are packed by their boxes (packing.cpp).
 void pack_page(LiveWidget& page);
 void note_face_sizes(LiveWidget& w); // the faces under it: their parents' sizes they are fractions of
+void faces_follow(LiveWidget& w);    // its faces sized anew after its own size changed
 // One frame of the widgets' own movement (scrolling, a list's rows).
 void step_widgets(Runtime& rt, LiveWidget& page);
 // The widget of a page the focus goes to first.
@@ -144,5 +145,11 @@ void install_race_natives(Runtime& rt, script::Module& menu);
 // A mod maker's picture's size by the path a face names (its button or logo: the PNG's own size; mod_car_lists.cpp); none
 // for any other path.
 std::optional<std::pair<float, float>> mod_picture_size(Runtime& rt, const std::string& path);
+
+// The USB camera (menu::MEyetoy, game_natives.cpp): connected, its calls do nothing. A camera face's `device` is one.
+std::shared_ptr<Object> make_camera();
+// A camera face whose `processor` is a T-shirt recognizer (MGTShirt) that is `recognizing` sees the shirt: the face's
+// onGTShirtRecognized(context, x, y, w, h) each picture (game_natives.cpp).
+void step_eyetoy_face(Runtime& rt, LiveWidget& face);
 
 } // namespace gt4r::menu
