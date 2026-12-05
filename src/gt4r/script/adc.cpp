@@ -80,9 +80,17 @@ Code read_code(Reader& r, int depth) {
         case Op::ListAssign: case Op::LogicalAnd: case Op::LogicalOr: case Op::Print: case Op::StringPush: case Op::TryCatch:
             in.value = r.word();
             break;
-        case Op::AttributeEval: case Op::AttributePush: case Op::BinaryAssignOperator: case Op::BinaryOperator:
-        case Op::StaticDefine: case Op::StringConst: case Op::UnaryAssignOperator: case Op::UnaryOperator:
+        case Op::BinaryAssignOperator: case Op::BinaryOperator: case Op::StaticDefine: case Op::StringConst:
+        case Op::UnaryAssignOperator: case Op::UnaryOperator:
             in.text = r.name();
+            break;
+        case Op::AttributeEval: case Op::AttributePush: // a name; in bytecode 6 and 7 a list of names (always one, in Gran Turismo 4 Online's)
+            if (r.version >= 6) {
+                in.symbols = r.names();
+                if (!in.symbols.empty()) in.text = in.symbols[0];
+            } else {
+                in.text = r.name();
+            }
             break;
         case Op::AttributeDefine:
             in.text = r.name();
