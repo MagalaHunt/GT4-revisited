@@ -184,6 +184,8 @@ public:
     unsigned directions_held = 0; // what the app's directions were last frame (bits: up, down, left, right): a press of one still held is a repeat
     // `repeat`: the key is held since an earlier press of it.
     void key(Key k, bool repeat = false);
+    // A press of `k` queued and not yet dealt with taken back: whether there was one.
+    bool take_key(Key k);
     bool key_repeated() const { return key_repeated_; } // of the key being dealt with
     // The pad as it is held now (the program's mask) and its sticks (-1 .. 1: right x, right y, left x, left y): once a
     // picture. What the scripts ask of it (getPadButtonState, getPadAnalogChannel); a button let go queues its key release.
@@ -207,6 +209,8 @@ public:
 
     // After the scripts ended the project (`context.finish()`):
     bool finished() const { return finished_; }
+    // the sequence of menus running ("boot", "menu", "load_replay": the Replay Theater, ...),
+    const std::string& sequence() const { return sequence_; }
     // the project asked for next ("" : none),
     std::string wanted_project() const;
     // or the race they asked for (`main::game.next_sequence` set to a race's).
@@ -386,7 +390,7 @@ private:
     bool key_repeated_ = false;
     std::weak_ptr<LiveWidget> entered_; // the widget the cursor last went into (its onEnter)
     bool finished_ = false;
-    std::string sequence_ = "boot"; // the part of the game running: "boot", then "menu"
+    std::string sequence_ = "boot"; // the part of the game running: "boot", then "menu" (sequence())
     int pumping_ = 0;
     std::vector<std::shared_ptr<void>> kept_;
 

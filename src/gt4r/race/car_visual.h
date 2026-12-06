@@ -107,6 +107,9 @@ public:
         // How much lower the thrown shape lies per meter of the body's height (0: flat). With a depth-only pass first, the
         // body's highest surface over each point of the floor is then the one drawn there.
         float height_drop = 0;
+        // How far above the plane through the ground under the wheels the shadows lie (metres): the race's and the showroom's
+        // 2 cm (0x451D18, 0x451EE0); the car-selection stage lays its at the wheels' contact points (0).
+        float lift = 0.02f;
     };
     void set_shadow(const Shadow& s);
     // Where the light throws the shadow (Shadow::shear), without making the shadows anew (a light
@@ -142,10 +145,19 @@ public:
         std::array<std::unique_ptr<render::GpuModel>, 2> band; // those shapes (per brake lamp state), made at the first change
     };
     // The game's values the script reads (CarModel +0x40, +0x48, +0x74, +0x78): the brake, the engine's speed (RaceCarModel
-    // vf22 0x451AB0: int(F +0x738); 0 in a showroom), the driver's two pedals (vf31; 0 when the cockpit gives none).
+    // vf22 0x451AB0: int(F +0x738); 0 in a showroom), the driver's two pedals (vf31; 0 when the cockpit gives none). And the
+    // flaps by wheel slot the callbacks 1-4 weigh their shapes by (CarModel +0x4C + 4 slot, RaceCarModel::vf3: CarState::flaps),
+    // and the speed part's values by slot the callbacks 6 and 42-45 do (CarModel +0x64 + 4 slot: CarState::speed_parts).
     struct MotionInput {
         float brake = 0, engine_rpm = 0, pedal_left = 0, pedal_right = 0;
         bool brake_lamps = false;
+        std::array<float, 4> flaps{};
+        std::array<float, 4> speed_parts{};
+        // The driver's (RaceCarModel::vf31 0x391068, a car with a driver; race::posture::model_block): the steering wheel's
+        // angle callback 8 turns by (CarModel +0x60, radians) and the lever's matrix callback 9 multiplies by (+0x578, row
+        // vectors; the identity until the driver moves it).
+        float steering_wheel = 0;
+        std::array<float, 16> lever{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     };
     // Null for a body without moving parts.
     std::unique_ptr<Motion> make_motion() const;
@@ -179,9 +191,9 @@ public:
 
     // The model's frame in course space for a state: the body as drawn.
     render::Mat4 body_matrix(const CarState& s) const;
-    // The body's axes on the road under it (the plane through the ground under the four wheels: set_road), lifted 2 cm:
-    // where the shadows and the exhaust flames' glow are drawn. False when the car is not over a road.
-    bool ground_matrix(const CarState& s, render::Mat4& out) const;
+    // The body's axes on the road under it (the plane through the ground under the four wheels: set_road), lifted `lift`
+    // (the shadows': Shadow::lift): where the shadows and the exhaust flames' glow are drawn. False when the car is not over a road.
+    bool ground_matrix(const CarState& s, render::Mat4& out, float lift = 0.02f) const;
     // The car's exhaust ends (info +0x38), in the model's frame.
     const std::vector<ExhaustEnd>& exhaust_ends() const { return exhausts_; }
     // The still figures' skeletons (the driver's, a co-driver's: in the figure's frame), and one set in place of a seat's
@@ -305,7 +317,7 @@ private:
         std::vector<render::Mat4> still_turns; // the parts at rest (the still registers')
     };
     void split_band(gt3r::scene::Model& m, const std::vector<gt3r::scene::Model>& ends, Moving::Band& band);
-    std::vector<render::Mat4> part_matrices(const mdls::ScriptState& st) const;
+    std::vector<render::Mat4> part_matrices(const mdls::ScriptState& st, const MotionInput& in) const;
     std::unique_ptr<Moving> moving_;
     int lamp_level_ = 0;
     std::vector<std::pair<int, float>> lamp_flash_; // per lit-list lamp: its flashing pattern (0 none) and phase

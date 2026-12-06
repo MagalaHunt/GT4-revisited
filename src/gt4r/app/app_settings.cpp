@@ -2,6 +2,8 @@
 
 #include "gt4r/app/app.h"
 #include "gt4r/app/game_area.h"
+#include "gt4r/app/picture_shape.h"
+#include "gt4r/race/replay_effects.h"
 #include "gt4r/settings/pcsx2_pack.h"
 
 #include "audio/audio_engine.h"
@@ -146,6 +148,19 @@ void App::set_video(const settings::Video& v) {
     if (gpu_ && v.anisotropy != was.anisotropy) gpu_->set_anisotropy(v.anisotropy);
     if (v.render_scale != was.render_scale || v.dynamic_resolution != was.dynamic_resolution) reset_dynamic_scale();
     if (v.texture_packs != was.texture_packs) use_texture_packs();
+    log_display();
+}
+
+void App::log_display() {
+    int pw = 0, ph = 0;
+    if (window_) SDL_GetWindowSizeInPixels(window_, &pw, &ph);
+    char head[160];
+    std::snprintf(head, sizeof head, "window %dx%d pixels%s, %.0f Hz, 3D at %s of it%s", pw, ph, fullscreen() ? " (full screen)" : "", refresh_rate(),
+                  gpu_ ? settings::percent(gpu_->render_scale()).c_str() : "none", dynamic_on_ ? " (dynamic)" : "");
+    std::string line = std::string(head) + "; " + settings::describe(video_) + ", " + race::describe(race::ReplayEffectSettings::load(config_));
+    if (line == display_logged_) return;
+    LOG_INFO("Display: %s", line.c_str());
+    display_logged_ = std::move(line);
 }
 
 bool App::fullscreen() const { return window_ && (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN); }
@@ -209,7 +224,8 @@ void App::layout_ui(bool game, bool view) {
         SDL_SetRenderLogicalPresentation(renderer_, w, Ui::kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     if (ui_) ui_->set_layout(float(w), float(Ui::kHeight), {0, 0, float(w), float(Ui::kHeight)}, false);
     if (touch_ui_) touch_.controls().set_game_area(float(w), float(Ui::kHeight)); // (the on-screen controls lay out beside it)
-    game_area::set_width(float(w), stretches_16_9());
+    game_area::set_width(float(w));
+    shape::g_widen = stretches_16_9(); // (mods' pictures drawn narrow for a 16:9 TV drawn wider)
 }
 
 // The window clear of a phone's display cutout and rounded corners (window units): where the on-screen controls go. SDL's own safe

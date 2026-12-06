@@ -312,7 +312,9 @@ reaching 0 end the run timed. Kinds 3 and 6 end at the lap's line when the laps 
   seconds, CFG +0x4A), so nothing but its end stops it; the judge's other ends are the test's. ✔ Mission 1's wall hit goes on
   under "5 sec. penalty" as `21-gtmode-deep`.
 - **Lap and section times with other cars** (0x3F6588, 0x3F63A0: CFG +0x40, the cars less one, not 0 and the kind not 6): not kept
-  and not shown; the lap still counts.
+  and not shown; the lap still counts. A mission's conductor still posts the gaps (0x359238, race_display.md "Gap to another
+  car") at the split points and the line: the gap to the first car through alone, with its picture, no time (✔ the original's
+  mission 21: "+ 0'11.549" by the leader's picture at a split point, "+ 0'15.141" over FINISH; Best Lap and Last Lap stay empty).
 - **The places** (0x365BC0, the comparison 0x3659E8): more crossings first; two finished cars by the moment (F +0x614), two
   running ones by the distance; of one finished and one running on equal crossings the running one, but the finished one in a
   test of kind 2 (the goal) or on a course without a lap (K +0xCBDE = 1).
@@ -459,6 +461,35 @@ too): a paved course (its COURSE row's +0x10 0) whose byte +0x14 is not 0; `IsDr
 kind 2 or 3; the tire on kind 3 is 12 (`start_quick_work`; the race side still writes 1 for both
 on the single race). The photo drive's fill (0x11B2D0) sets `IsASpec` and `IsBSpec` to 1 on any course (its page,
 quick-freerun's, shows the B-spec button: ✔ the original's GT mode photo drive at Tsukuba, five buttons). ❓ Only the first chip word (the paint's colour) is filled.
+
+## The time trial's and free run's Demonstration
+
+Japan's `quick-tt` page always shows a Demonstration button (`icon_name_tbl`: Start, Spectator, Demo, Replay, …; its
+label デモンストレーション); its `quick-freerun` page shows it only for the Arcade free run (`raceLabel` `freerun`, with
+Logger, Ranking and Load Ghost), and refuses a course with no length (`noGymkhana`, the error sound). The US pages have
+none, but the US program has the same cases. The button sets `selectedCommand` to `COMMAND_DEMONSTRATION` (command 4).
+
+The time trial (0x112A70) and the free run (0x1172E8; Japan's 0x116878) take the player's car settings (0x10F770; the time
+trial's quick tune too, 0x113248), hide the ghost (race +0xF050 cleared for the run, which the ghost's drawing reads at
+0x366678, then put back) and run the race in mode 4 (the US virtual 101, Japan's 96). Nothing of the run is kept: no ranking,
+best time or MQuickWork change; the page comes back after it.
+
+Modes 2 and up are a replay's kind (RaceBasic::vf23): the options' view is not set (RaceBase::vf49), so the replay's cameras
+show the run; the replay's sound options apply (0x391ED0); the display is table 0x6A0D50 only, the car's name (0x23DC), the line
+0x291C (40, 441, 350 × 21) and the replay mode's plate (0x2BBC), no meters. Start ends it (code 1, RaceBasic::vf149 / vf152). On a
+disc with car narrations the car's clip plays ([sound.md](sound.md) "The car narrations").
+
+Ours (`screen_race.cpp`, `begin_demonstration`): the player's car alone, the computer driver at its wheel, under the replay's
+cameras and display, no ghost; Start ends it and the page comes back without a Replay (❓ whether the original's page offers
+the demonstration as the replay is not read). ❓ The driver of mode 4 is judged the computer's (as for an event's Preview and
+the attract demonstrations), not traced to the control's write.
+
+The narration here (`Race::step_narration`): over the time trial's and free run's replays and their Demonstration, with clips on
+the disc. The option Narration on starts car 0's clip as the run is shown; Circle goes round as the program's vf129 does (the music
+off: on, "BGM ON"; the narration off: on, the plate `ReplayModeNarration`; the narration on: held, the music off, "BGM OFF"); the
+replay's pause holds the clip too; the race's sound is at 0.2 while it plays. The clip's number is the car's description number in
+the names table of the database's language, else in `CAR_NAME_japanese` (Japan's disc's `CAR_NAME_american` has 0 there).
+❓ Not done: the help line `ReplayHelpNarration` (line 0x291C; our display has no such line).
 
 ## Saved replays
 

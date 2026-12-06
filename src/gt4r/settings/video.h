@@ -6,9 +6,8 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
-//   stretch_images_to_16_9 = auto ; auto (on while an enabled mod has pictures squeezed for it) | on | off: the game's 4:3 pages,
-//                            ; the race display and its menus stretched to 16:9 (or the picture's width,
-//                            ; when narrower), for mods drawn for a TV that stretches the console's picture
+//   stretch_images_to_16_9 = auto ; auto (on while an enabled mod has pictures squeezed for it) | on | off: a mod's pictures
+//                            ; drawn narrow for a TV that stretches the console's picture to 16:9, each drawn 4/3 wider
 //   split_screen = stacked   ; stacked | side_by_side: a two-player race's halves (side by side needs a picture of 16:9 or wider)
 //   vsync = on               ; on | off
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
@@ -44,9 +43,8 @@ enum class Stretch { Automatic, On, Off };
 struct Video {
     bool fullscreen = false, vsync = true, limit_60fps = false, show_fps = false;
     bool dynamic_resolution = gt3r::platform::is_mobile(), sharp_menu_models = true, texture_packs = true;
-    // Stretch images to 16:9: the game's pages (game_area::MenuStretch) and the race display with its menus, laid out as on a 4:3 picture
-    // (game_area::RaceDisplayStretch), stretched across to 16:9: mods whose pictures are drawn narrow for a TV that stretches the
-    // console's picture come out in their shape.
+    // Stretch images to 16:9: a mod's pictures drawn narrow for a TV that stretches the console's picture to 16:9 (4/3 wider in shape
+    // than the disc's) drawn 4/3 wider about their middles, in their shape (app/picture_shape.h); the pages and everything else as they are.
     Stretch stretch_16_9 = Stretch::Automatic;
     bool quick_loading = true; // the loading pages: quick (a short dip to black) or the original's
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
@@ -65,6 +63,10 @@ struct Video {
     // Writes what differs from what the document holds (the rest stays as it is, also where it is not written).
     void save(gt3r::IniDocument& config) const;
 };
+
+// The settings as config.ini's [video] words, for the log: "fullscreen off, vsync on, msaa 4, ... gpu auto" (show_fps and
+// loading_page left out: they do not change the 3D picture or its cost).
+std::string describe(const Video& v);
 
 // The game's picture in a window of pw x ph pixels: its width in UI units (360 tall, even). 640 at 16:9 and 480 at 4:3, letterboxed;
 // with fill the window's shape up to 4:1. `view`: a race's or replay's picture, which fill takes down to 1:1 (the 3D view and the
