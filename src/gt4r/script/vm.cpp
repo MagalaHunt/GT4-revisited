@@ -3,6 +3,7 @@
 #include "gt4r/script/float_text.h"
 
 #include "base/ee_float.h"
+#include "base/log.h"
 
 #include <algorithm>
 #include <cmath>
@@ -589,6 +590,19 @@ struct Frame {
 };
 
 Vm::Vm(Loader loader) : loader_(std::move(loader)) {
+    // The discs of Gran Turismo 4 Online's Public Beta (SCUS-97436) and of the builds made from it (Gran Turismo 4 Spec II, whose
+    // config-beta carries the mod's own version and playlists) have config-beta where a retail disc's script asks for config-main:
+    // the program of that build answers getConfigScriptFile with it. The scripts that follow are written for the one they were
+    // built with. ❓ Judged from those discs' files, not read from the program.
+    if (loader_ && loader_("/config/config-beta") && loader_("/config/config-prebeta")) {
+        LOG_INFO("Configuration: config-beta is read where config-main is asked for (Gran Turismo 4 Online's Public Beta)");
+        Loader plain = std::move(loader_);
+        loader_ = [plain](const std::string& name) -> std::optional<Bytes> {
+            if (name == "/config/config-main" || name == "config/config-main")
+                if (std::optional<Bytes> beta = plain("/config/config-beta")) return beta;
+            return plain(name);
+        };
+    }
     root_ = std::make_shared<Module>();
     root_->name = "main";
     // The class every script class names as its base.
