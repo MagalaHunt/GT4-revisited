@@ -18,11 +18,61 @@
 
 #include <cstdio>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace gt4r::script {
+
+// The disc's folders in the log: how many files each holds, and what lies in the ones the sound system and the car database read
+// from (sound/, music/, specdb/), with the files the sound system asks for first and whether the disc has them. Written for the
+// builds whose sound is silent: the log says which of the names the game looks for are not the ones the disc has.
+template <class Volume>
+void survey_files(Volume& volume) {
+    constexpr size_t kPerLine = 8, kMaxNames = 160;
+    std::map<std::string, size_t> top, sub; // folder -> files below it
+    std::vector<std::string> sound_files, music_files, db_files, engine_names;
+    std::set<std::string> have;
+    for (const auto& e : volume.entries()) {
+        const std::string& p = e.path;
+        have.insert(p);
+        const size_t s1 = p.find('/');
+        ++top[s1 == std::string::npos ? std::string("(root)") : p.substr(0, s1)];
+        if (s1 == std::string::npos) continue;
+        const std::string first = p.substr(0, s1);
+        if (first != "sound" && first != "music" && first != "specdb") continue;
+        const size_t s2 = p.find('/', s1 + 1);
+        std::vector<std::string>& names = first == "sound" ? sound_files : first == "music" ? music_files : db_files;
+        if (s2 == std::string::npos) {
+            if (names.size() < kMaxNames) names.push_back(p.substr(s1 + 1));
+            continue;
+        }
+        ++sub[p.substr(0, s2)];
+        if (first == "sound" && p.compare(0, 13, "sound/engine/") == 0 && engine_names.size() < 24) engine_names.push_back(p.substr(13));
+        // (music/<region>/<file>, specdb/<set>/<file>: one folder down)
+        if (first != "sound" && p.find('/', s2 + 1) == std::string::npos && names.size() < kMaxNames) names.push_back(p.substr(s1 + 1));
+    }
+    auto lines = [&](const char* what, const std::vector<std::string>& names) {
+        for (size_t i = 0; i < names.size(); i += kPerLine) {
+            std::string line;
+            for (size_t j = i; j < names.size() && j < i + kPerLine; ++j) line += (line.empty() ? "" : "  ") + names[j];
+            LOG_INFO("survey: %s %s", what, line.c_str());
+        }
+    };
+    std::string folders;
+    for (const auto& [name, n] : top) folders += (folders.empty() ? "" : ", ") + name + " " + std::to_string(n);
+    LOG_INFO("survey: folders (files): %s", folders.c_str());
+    for (const auto& [name, n] : sub)
+        if (name.compare(0, 6, "sound/") == 0 || name.compare(0, 6, "music/") == 0 || name.compare(0, 7, "specdb/") == 0) LOG_INFO("survey: %s: %zu files", name.c_str(), n);
+    lines("sound/ holds:", sound_files);
+    lines("sound/engine/ starts with:", engine_names);
+    lines("music/ holds:", music_files);
+    lines("specdb/ holds:", db_files);
+    for (const char* f : {"sound/gt4se.inf", "sound/sdvol.dat", "sound/roadnoiz.es", "music/us/mid.inf", "music/us/bgmmid.inf", "music/uk/mid.inf",
+                          "music/eu/mid.inf", "music/jp/mid.inf"})
+        LOG_INFO("survey: %s is %s", f, have.count(f) ? "on the disc" : "NOT on the disc");
+}
 
 // `volume`: the disc's volume (entries(), each with a path; read(entry)). Once in a process.
 template <class Volume>
@@ -121,6 +171,8 @@ void survey_scripts(Volume& volume) {
     for (const auto& [v, n] : versions) by_version += (by_version.empty() ? "" : ", ") + std::string("version ") + std::to_string(v) + ": " + std::to_string(n);
     LOG_INFO("survey: scripts by bytecode version (%s); %zu read, %zu parse; menu layouts %zu, %zu do not parse", by_version.c_str(), read, parsed, layouts, layouts_failed);
     for (const auto& [why, list] : reasons) LOG_WARN("survey: %zu scripts: %s (the first: %s)", list.size(), why.c_str(), list.front().c_str());
+
+    survey_files(volume);
 
     if (dumped && !dir.empty()) {
         for (int i = 0; i < 4; ++i) dump[8 + size_t(i)] = u8(u32(dumped) >> (8 * i));
