@@ -547,7 +547,8 @@ A widget's `actor` is stepped each picture.
   frozen trail is read back a quarter page pixel aside by turns and blacked at the recording's
   pace (❓ the menus' pictures a second while it runs are not read; 0.1 a picture would be that
   pace at 30), and the transition waits one second at least, so the frozen page has reached black
-  before the next comes in, as it always does in the recording. While it waits covered nothing on
+  before the next comes in, as it always does in the recording. The page it leaves is drawn once before the
+  out half is done, however many steps a slow picture catches up with, so the next page is never the one held. While it waits covered nothing on
   the pages moves (their actors and widgets stand still), and while the transition runs the focus's
   events (onFocusEnter, onEnter and their leaves) wait: in a recording of the original's course
   pages (CourseEntryRoot), what the page starts itself (its course logos rising) moves as it comes
@@ -936,7 +937,7 @@ asked for until then (here the running one when none was asked) becomes the last
 | `race_laps`, `tire_damage`, `penalty_type` | `laps`, `tire_damage`, `penalty` | Arcade's single race: its laps (race_laps), whatever its row's (`sample_entry_6`: 2; ✔ on the original: race_laps 4 shows Lap 1/4 at Tsukuba); Arcade's scripts read race_laps only to place the opponents (the race's length on a rolling-start course); 🔎 the race's rules | `menu::complete_race_request` puts race_laps into an Arcade single race's request when its scripts give no laps (`disc_e2e_arcade_race_laps`), and the race screen runs them over the row's (`menu::laps_without_request`, `menu_laps_without_request`) |
 | `timeout_count_to_autodemo` | `demo_after_s` | the title's script (`onTick`: the demo after that many seconds without a key) | runs here (`disc_menu_title_demo_after_option`) |
 | `auto_save`, `opening_after_autoload` | `auto_save`, `opening_after_autoload` | Gran Turismo mode's and the boot project's scripts | run here |
-| `wide_mode`, `monitor_size`, `screen_adjust_h/v`, `sharpness_mode`, `race_display_mode` | `wide`, `screen_adjust_*`, `sharpness` | the console's picture: its shape, place and video mode (Options > Screen, `ScreenRoot`: Wide 4:3 / 16:9, Vertical, Horizontal, HiVision normal / 480p / 1080i); on the console `wide_mode` also puts a two-player race's halves side by side | the app makes the picture, so Settings > Display decides its shape and size: the Screen page's table is hidden and a Display Settings button opens Settings > Display (`menu/app_button.h`, screen_menu_viewer.cpp); while the game runs, `wide_mode` is set from the game's picture (1 when it is nearer 16:9 than 4:3: `settings::wide_picture`); the screen's figures are saved (save.md) |
+| `wide_mode`, `monitor_size`, `screen_adjust_h/v`, `sharpness_mode`, `race_display_mode` | `wide`, `screen_adjust_*`, `sharpness` | the console's picture: its shape, place and video mode (Options > Screen, `ScreenRoot`: Wide 4:3 / 16:9, Vertical, Horizontal, HiVision normal / 480p / 1080i); on the console `wide_mode` also puts a two-player race's halves side by side | the app makes the picture, so Settings > Display decides its shape and size: the Screen page's table is hidden and a Display Settings button opens Settings > Display (`menu/app_button.h`, screen_menu_viewer.cpp); while the game runs, `wide_mode` is 0 (4:3): the pages are drawn 4:3 at every shape, never stretched (*16:9* under *Models* below: the title's logos); the screen's figures are saved (save.md) |
 | `vibration_*`, `steering_forcefeedback_*`, the Key Configuration, the wheel's POWER and POWER_ASSIST | `controllers` | the player's controls and what is sent back (`src/gt4r/input`) | the controller block ([input.md](../specs/input.md)); screen_race.cpp `player_choice` |
 
 **The Replay Theater** (the title's third item; the program's sequence `load_replay`,
@@ -1430,7 +1431,19 @@ On the jack (the camera motion's `lift`) the body rises by it and each wheel han
 min(lift, what its axle's suspension can still extend: the droop +0x08 less the sitting travel +0x10
 of the parameter block's +0x308 + 0x58 x axle) (0x156950, 0x364B30; `sim::Showroom::droop`, here for
 the car as sold ❓ the garage car's own parts are not put in). A car face draws the car's own shadow
-under it (model 2) in light 0's shadow colour, not the shape the race's light throws (0x451D18).
+under it (model 2) in light 0's shadow colour, not the shape the race's light throws (0x451D18). It lies on the
+floor at the wheels' contact points: the showroom's sponsor (ShowRoomCarParamSponsor) lifts it by its virtual 16
+(0x459D60), which is 0 (the race's, 0x3D7448, is 0.02 m), and only the projection change of 0.008 m keeps it over the
+floor ([model.md](model.md), shadows). ✔ In a PCSX2 GS dump of the original (the Citroën Xsara VTR at the French dealer
+page): each of the car's passes clears the depth buffer, draws the shadow (one quad of four vertices, textured, ALPHA
+(Cs - Cd) x As + Cd, the frame's alpha not written (FBMSK 0xFF000000), depth tested GEQUAL and not written), then the
+car; nothing drawn after the car covers the tires, and each tire's lowest triangles reach the GS whole (a round edge, no
+cut). The tires' bottoms are drawn near black, where they meet the shadow's dark middle: the tread's vertex colors are 21
+to 25 / 128 at its top and 6 to 7 / 128 at its bottom, the rim's 101 to 137 and 25 to 41. ✔ That is
+plain kind 1 light ([model.md](model.md), Lighting), no stored colors: the tire set holds normals only, and the reshape
+for the car's size (0x458AB8) writes positions only. The rule with the tire's material and the page's lights gives 211 of
+216 vertex colors exactly and the rest within 1 (two tires, the car's yaw fitted); the bottom gets the ambient alone,
+50 / 255 x 0.25 x 128 = 6. ❓ The tires drawn here are not measured against it.
 
 Here a car's showroom model is built on a worker thread and sent to the GPU a few models a
 picture (about 3 ms of each), and its shadow made only when its look changes: on the arcade
@@ -1463,12 +1476,25 @@ Light 0 throws the car's shadow (0x1D6378, 0x1D6968; light 1's `shadowDarkness1`
 of n (2 x quality + 2), six throws p = 0..5 of the shadow shape onto y = 0 along
 n + tan(shadowBlur0 x (10 + p) / 16 degrees) sin(pi phi) r2, n the unit light, r2 = normalize(-n.z, 0,
 n.x), phi = (i + 0.125) / n + T[p] / 8, T = (-1, 1, -2, 2, -3, 3); pass p writes the one alpha bit
-7 - p of a half-size mask (so 1/2, 1/4 .. 1/32 for p = 1..5), the mask times `shadowDarkness0` darkens
-the background, the samples are averaged. Here the twenty throws are layers one over another, each at
+7 - p of a mask half as wide as the picture (so 1/2, 1/4 .. 1/32 for p = 1..5; p = 0 writes nothing, the throws' alpha
+being 127), the mask times `shadowDarkness0` darkens
+the background, the samples are averaged. Each throw lies on the floor itself: the plane 0x6956D8 is (0, 1, 0, 0), the
+flattening matrix 0x1D60A0 is made from it and the light, the shape (body and tires, 0x452008) is drawn with no lift, and
+no projection change is made on this path (0x49AB58 is not called from 0x1D6378 or 0x1D6968). Here the twenty throws are layers one over another, each at
 the alpha that leaves that sum where they all cover; each the body's shape and the four tires' (tire.mdl, a unit cylinder at
 each wheel's width and radius, 0x452808), drawn once where it covers as the mask's bit is set once: a layer's shapes go to
 the depth buffer first, each point lower by 0.15 mm per meter of its height and the tires 0.25 mm above the body, then in
-color, which only the top surface over each point passes. ❓ Not the mask's half size.
+color, which only the top surface over each point passes. ❓ Not the mask's half width. ❓ Each layer here lies 0.5 mm
+above the last (the tires 0.25 mm above that), so the last of the twenty is about 9.5 mm over the floor, where the
+original's are all on it.
+
+✔ In a PCSX2 GS dump of the original (the Prius on the arcade's car page): the picture is 640 x 224 and the mask 320 x 224.
+The car is drawn four times a picture, each a fraction of a pixel apart and with a mask of its own (one sample i), and the
+four are averaged. A mask is cleared, then takes the six throws, each the body's shape and the four tires', under FBMSK
+0x7FFFFFFF, 0xBFFFFFFF .. 0xFBFFFFFF (alpha bits 7 to 2), no depth written. One sprite lays it over the backdrop in black
+at its alpha x 88 / 128 (🔎 `shadowDarkness0` at that moment), then come the shadow under the car (a quad, alpha 89 / 128:
+`bottomShadow`'s 0.7) and the car. The nearest tire's lowest point is at (318.9, 145.4) and its throw's nearest vertex at
+(320.6, 145.1) of the picture, within the mask's step of 2 pixels: the throws lie on the floor.
 
 **The soft focus** (0x1D56B0) of the backdrops' picture: a copy at half the frame's size, a running average over 7 pixels
 across and then down (weights exp(-j^2 / (2 x 2.5^2)), each shifted copy laid over the last at its part of the sum so far in
@@ -1504,6 +1530,15 @@ face's camera sees it) into the face's own picture, again only when the picture 
 the map, the place that spins; a face moved over the page keeps its picture, its projection being
 centred on it. Where that sphere reaches the camera, the face is drawn over a part of the page
 three times its rectangle around it, every picture.
+
+**16:9** (`wide_mode`): neither the faces nor the scripts that drive them read it; the menus' render context draws all
+their 3D 3/4 as wide in 16:9 (camera.md, *the 3D screen scale*), for a TV that stretches the picture 4/3 across. Of the
+scripts, only the title page sizes anything by it: `ArcadeProject::TopRoot`, as it fades them in, draws `GT` (the
+Gran Turismo 4 logo, `image/arcade/top/JP/gt.png`, 400 x 240) and `Maker` 3/4 as wide in 16:9, centred (`x = (640 - w) /
+2`), and leaves them at their own size in 4:3. The other readers are the option pages that set and show it
+(`option`, `option2`, `option3`, and `apply_option` / `reflect_option` of Arcade's and Online's `OptionPopup`). Here
+the pages are drawn at 4:3 whatever the display and never stretched, so `wide_mode` stays 0 while the game runs
+(screen_menu_viewer.cpp `sync_wide_mode`) and the title's logos keep their own size and shape.
 
 ### The Car database
 
