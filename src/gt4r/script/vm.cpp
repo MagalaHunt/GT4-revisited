@@ -545,6 +545,17 @@ std::shared_ptr<Reference> module_method(const Value& self, const std::string& n
 
 std::shared_ptr<Reference> Vm::builtin_member(const Value& of, const std::string& name) {
     std::shared_ptr<Reference> r;
+    // Gran Turismo 4 Online's bytecode (7) names an element at a constant index by the attribute it is: table.0.7 is table[0][7].
+    if ((of.kind == Kind::Array || of.kind == Kind::String) && !name.empty() && name.size() < 10 && name.find_first_not_of("0123456789") == std::string::npos) {
+        const s32 index = s32(std::strtol(name.c_str(), nullptr, 10));
+        if (of.kind == Kind::Array) {
+            auto e = std::make_shared<Element>();
+            e->array = std::static_pointer_cast<Array>(of.p), e->index = index;
+            return e;
+        }
+        const std::string& text = of.as_string();
+        return std::make_shared<Variable>(size_t(index) < text.size() ? Value::string(text.substr(size_t(index), 1)) : Value{});
+    }
     if (of.kind == Kind::String) r = string_method(of, name);
     else if (of.kind == Kind::Array) r = array_method(of, name);
     else if (of.kind == Kind::Module) r = module_method(of, name);
@@ -630,7 +641,8 @@ Value Vm::make_stub(const std::string& path) {
 }
 
 void Vm::note_stub(const std::string& what) {
-    ++stub_uses[what];
+    static int logged = 0; // (the first 400 distinct ones: what the scripts of a build reach that the app has no code for)
+    if (++stub_uses[what] == 1 && logged < 400) LOG_INFO("Script stand-in %d: %s", ++logged, what.c_str());
     if (stub_mode == StubMode::Fail && !(stub_allowed && stub_allowed(what))) throw ScriptError("a stand-in reached: " + what);
 }
 

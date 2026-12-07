@@ -32,15 +32,29 @@ template <class Volume>
 void survey_files(Volume& volume) {
     constexpr size_t kPerLine = 8, kMaxNames = 160;
     std::map<std::string, size_t> top, sub; // folder -> files below it
-    std::vector<std::string> sound_files, music_files, db_files, engine_names;
+    std::vector<std::string> sound_files, music_files, db_files, engine_names, sound_gt_files, carsound_files, matches;
+    std::map<std::string, size_t> carsound_sub; // a car's folder in carsound/ -> files
     std::set<std::string> have;
     for (const auto& e : volume.entries()) {
         const std::string& p = e.path;
         have.insert(p);
+        // Where the files the sound system names are, whatever the folder: by the words of their names.
+        if (matches.size() < 80)
+            for (const char* word : {"gt4se", "sdvol", "roadnoiz", "mid.inf", "bgm", ".sqt", ".ins", "engine", ".ads", ".ss2", ".adx", ".vag", ".sbk"})
+                if (p.find(word) != std::string::npos) {
+                    matches.push_back(p);
+                    break;
+                }
         const size_t s1 = p.find('/');
         ++top[s1 == std::string::npos ? std::string("(root)") : p.substr(0, s1)];
         if (s1 == std::string::npos) continue;
         const std::string first = p.substr(0, s1);
+        if (first == "sound_gt" && sound_gt_files.size() < 300) sound_gt_files.push_back(p.substr(s1 + 1));
+        if (first == "carsound") {
+            if (carsound_files.size() < 40) carsound_files.push_back(p.substr(s1 + 1));
+            const size_t c2 = p.find('/', s1 + 1);
+            if (c2 != std::string::npos) ++carsound_sub[p.substr(s1 + 1, c2 - s1 - 1)];
+        }
         if (first != "sound" && first != "music" && first != "specdb") continue;
         const size_t s2 = p.find('/', s1 + 1);
         std::vector<std::string>& names = first == "sound" ? sound_files : first == "music" ? music_files : db_files;
@@ -65,6 +79,15 @@ void survey_files(Volume& volume) {
     LOG_INFO("survey: folders (files): %s", folders.c_str());
     for (const auto& [name, n] : sub)
         if (name.compare(0, 6, "sound/") == 0 || name.compare(0, 6, "music/") == 0 || name.compare(0, 7, "specdb/") == 0) LOG_INFO("survey: %s: %zu files", name.c_str(), n);
+    lines("sound_gt/ holds:", sound_gt_files);
+    lines("carsound/ starts with:", carsound_files);
+    {
+        size_t shown = 0;
+        for (const auto& [name, n] : carsound_sub)
+            if (shown++ < 12) LOG_INFO("survey: carsound/%s: %zu files", name.c_str(), n);
+        LOG_INFO("survey: carsound/ has %zu folders", carsound_sub.size());
+    }
+    lines("files named like sound:", matches);
     lines("sound/ holds:", sound_files);
     lines("sound/engine/ starts with:", engine_names);
     lines("music/ holds:", music_files);
