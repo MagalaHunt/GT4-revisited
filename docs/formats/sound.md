@@ -357,7 +357,7 @@ what the 34 projects' scripts call:
 | `stopMusic()` | 0 | |
 | `fadeOutMusic([seconds = 1])` | 3 | the sequence's volume falls by 1 / (seconds x 60) an update, then it stops |
 | `fadeInMusic(group, [seconds = 1])` | 0 | as `keepMusic`, then raises the sequence's volume toward full from where it is: a sequence just started is at full already |
-| `startStream(kind, code)` | 5 | stops what the music plays, a sequence too (the sequenced music and the streams are one player: 0x2C3B60, Prologue's 0x23FAC0; a car bought plays `get_car` with the map's music stopped, and the map comes back at its next piece), then `kind` `"pcm"`: a piece of the streamed group `code` drawn at random; `"narration"`: `narration/<region>/<code>.ads` |
+| `startStream(kind, code)` | 5 | stops what the music plays, a sequence too (the sequenced music and the streams are one player: 0x2C3B60, Prologue's 0x23FAC0; a car bought plays `get_car` with the map's music stopped, and the map comes back at its next piece), then `kind` `"pcm"`: a piece of the streamed group `code` drawn at random; `"narration"`: `narration/<region>/<code>.ads`, Prologue's the file its `narration.inf` names for the code |
 | `startStreamEx(kind, code, [number = -1, [repeat = 0, [volume = 1]]])` | 15 | as `startStream`; `number`: the piece (mod the group's count), -1 at random; with 0x1000 added, the file named `i_<file>` |
 | `stopStream()`, `pauseStream(flag)`, `isPlayingStream()` | 107, 4, 2 | |
 
@@ -750,7 +750,12 @@ course's emitters by list.
   piece until the frame FINISH shows and `gt4jg-12a` then; license B-1 `gt4jg-19`, no piece during the run, `gt4jg-09` as the
   car stops (a bronze) and `gt4jglf` on a fail, then `gt4qm-02`; a mission's rolling start its racing piece
   with the opening shots. The next racing piece follows the end of the last within 0.14 s; the replay
-  plays the race's first piece from its beginning.
+  of a rolling start plays the race's first piece from its beginning, the replay of a standing start runs the start
+  again: the arcade's Grand Canyon replayed from the pre-race page (Ka, the run left by EXIT after START) plays
+  `gt4jg-12b` as the replay begins (correlation 0.91), `count_d` at 9.80, 10.80 and 11.80 s after it and `count_s` at 12.80,
+  then the race's first piece (`photo_01`, as in the race) 0.26 s after `count_s`, as the race's 0.25 s; nothing else
+  before it. (The pre-race page's Replay only plays `ok`, stops the page's stream and posts `COMMAND_REPLAY`:
+  `quick-arcade`'s `Buttons::Replay::onActivate`.) Prologue's replay the same (below).
 - **The play list** (the program's MPlayList, 0x437E50 .. 0x4382B0; the live one is the game's
   option object's, the saved one the option block's, [save.md](save.md)): `u32 rows` (the racing
   group's 65), `u16 position` (+4), `u8 shuffle` (+6), `u8 nothing enabled` (+7), `u16 seed` (+8),
@@ -834,11 +839,13 @@ the Doppler constant at 0x378B88) but other tables:
   **Checked on the recordings** (in game time; each piece found by its own samples, `scan.py` over the disc's pieces): the
   arcade race (`14-prologue`, Tsukuba) `str10j` on the grid page, `str01j` from 346.35 s, START at 356.18 s (the clock), then no
   piece to the end (41 s); lesson 1's passing run (`37-prologue-medal`) `str04j` at its start, no piece while driving,
-  `str08j` with the medal (119.46 s); the replay after EXIT `str01j` as it begins (3.11 s, the start's shots again), then
+  `str08j` with the medal (119.46 s); the replay after EXIT `str01j` as it begins (3.11 s, the start's shots again), the count's three
+  `count_d` at 9.88, 10.88 and 11.88 s, then
   `race_j21` from 13.39 s, 10.28 s after the jingle (the live run's START 9.83 s after its jingle), at 0.878 x the stored
   samples (correlation 0.993, 14 .. 26 s), the grid page's `str10j` (level 1.0) at 0.983 in the same recording: 0.893, the
-  option's 0.9. Ours (`RaceSound::replay`): a replay of a run with a standing start plays the start's jingle again and the
-  racing piece at 0.9 from the step the run started (🔎 the original's 0.45 s after it not followed); test
+  option's 0.9. Ours (`RaceSound::replay`, both games): a replay of a run with a standing start plays the start's jingle
+  again, the count from the replay's own (`count`, `start`), and the racing piece at the replay's level from the step the
+  run started (🔎 the original's 0.45 s after it not followed); test
   `sound_race_prologue_master`.
 - **Its car sounds** are read as Gran Turismo 4's from its database presented in Gran Turismo 4's
   layout ([prologue.md](prologue.md)): every engine's file is on the disc.
@@ -855,7 +862,8 @@ the Doppler constant at 0x378B88) but other tables:
 `narration/<region>/narration.inf` is 16 bytes: `"NARR"`, u32 1, u32 0, u32 the clips' count (0x460580; Japan's
 SCPS-17001 v1.05: 0x458DC8). Clips play only when the count is not 0: Japan's disc has 493, the US disc 0 and no clip
 files. (Prologue's file of that name has the same first 16 bytes with a count of 56 and goes on with a table of its own
-narrations; it is not read here.) A clip is `narration/<region>/%08d.xsp` (0x4606D0; Japan's 0x458F08), numbered by the
+narrations, an index as the music's: a group of one record each, the code a script asks for and its file, `l0p0001` ->
+`l0p0001p.ads`; `SoundLibrary::narration_file`.) A clip is `narration/<region>/%08d.xsp` (0x4606D0; Japan's 0x458F08), numbered by the
 car's description number: the +0x0C word of its row in the car names (table 39, `CAR_NAME_<language>`; 0x4408E8 over
 0x43C788; `SpecDb::description_id`, by the name table's labels, which have rows for three cars `GENERIC_CAR` lacks). On
 Japan's disc every non-zero description number of `CAR_NAME_japanese` has a clip (712 of its 714 cars;

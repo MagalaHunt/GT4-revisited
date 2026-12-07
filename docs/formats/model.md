@@ -312,8 +312,9 @@ Offsets inside the block are from the block's start; the offsets it holds are fr
 
 - **Lamp** (0x70 bytes): `+0x00` a 4 x 4 matrix (rows: the lamp's x, y, z axes and its
   position; the z row is (about 0, 0, 1) on headlamps and (0, 0, -1) on rear lamps: it points
-  into the car, against the way the lamp shines), `+0x40 f32 x2` half sizes a, b (1, 1 on
-  most), `+0x48 f32 x3` the point tested for being in view (on or a little outside the lens),
+  into the car, against the way the lamp shines), `+0x40 f32 x2` sizes a, b: the
+  multiples of the course's lamp glow and halo the lamp's are (1, 1 on most; 0.2 to 2.7 on
+  the disc; a and b apart: a bar, a wide and b high, a center brake lamp), `+0x48 f32 x3` the point tested for being in view (on or a little outside the lens),
   `+0x54 f32 x3` the lamp's color (headlamps 1, 0.98, 0.81 or 1, 0.83, 0.5; rear lamps 1, 0, 0;
   amber markers 1, 0.39, 0.04), which the course's lamp color, the list's strength and the
   distance multiply for its glow (0x3B8A7C), `+0x60 u32` the power of its directional factor
@@ -419,8 +420,8 @@ first harmonic round the axle over its mean) has that light evened out round the
 engine's `formats/model/rim_light.h`); an evenly lit image is left as it is. ❓ Whether Gran Turismo 4's menu rims carry
 painted light as Gran Turismo 3's do (about 0.04 there) is not measured: their spokes are modelled and lit by the
 showroom's lights. Prologue's cars (Gran Turismo 3's layout) take the engine's own rule: a menus' rim stood in for the
-race's always evened out (`CarModelOptions::even_menu_rim_light`). Then such a menus' rim takes the race wheel's colors
-(`race/rim_texture_transfer.h`). The race wheel's model of the same wheel is built at level 0 with its still face, both in units
+race's always evened out (`CarModelOptions::even_menu_rim_light`). Prologue's showroom rims keep their own colors
+([prologue.md](prologue.md)); only Gran Turismo 4's cars' menus' rims take the race wheel's colors (`race/rim_texture_transfer.h`). The race wheel's model of the same wheel is built at level 0 with its still face, both in units
 of the rim's radius with the outer face at x = 0, facing −x. First the two are lined up about the axle: each face, seen along the
 axle from outside, is sampled on 20 rings from 5% to 95% of the radius, and the race wheel is turned to the angle where its
 pattern best matches the showroom one; among angles within 0.05 of the best, the one whose hub (inside a quarter of the radius)

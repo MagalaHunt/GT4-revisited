@@ -372,9 +372,10 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
     m.r = app.renderer();
     try {
         // The system font and the double-byte font by the program's region (0x108CB8, 0x108D80): Korea's kr_system.fnt and
-        // kr_race.kf.
+        // kr_race.kf; every Prologue's system.fnt (its movies' sw_16, sw_20: the name entry's letters).
+        m.prologue = app.disc()->info().game == Game::Prologue;
         const std::string region = app.disc()->info().region;
-        if (const std::optional<Bytes> file = app.vfs()->read(menu::system_font_path(region))) {
+        if (const std::optional<Bytes> file = app.vfs()->read(menu::system_font_path(region, m.prologue))) {
             m.fonts = menu::read_fonts(*file);
             m.spacing = menu::read_font_spacing(*file);
         }
@@ -389,7 +390,6 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
             for (const auto& [name, sp] : menu::read_font_spacing(*file)) m.spacing.emplace(name, sp);
         }
         for (const gt3r::text::LatinFont& f : m.menu_fonts.fonts) m.font_by_name.emplace(f.name, &f);
-        m.prologue = app.disc()->info().game == Game::Prologue;
         if (const std::optional<Bytes> file = m.prologue ? app.vfs()->read("font/race.fnt") : std::nullopt) {
             m.race_fonts = menu::read_fonts(*file);
             for (const auto& [name, sp] : menu::read_font_spacing(*file)) m.spacing.emplace(name, sp);
@@ -1380,9 +1380,10 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     std::optional<EdgeScope> edge; // (the parts below at the top or the bottom of the picture)
     edge.emplace(1);
     draw_logo();
-    if (s.replay && s.caption_opacity > 0 && !s.caption_title.empty()) {
+    if (s.replay && !s.replay_display && s.caption_opacity > 0 && !s.caption_title.empty()) {
         // The music's caption at the bottom left: the piece's title, its artist smaller under
-        // it (❓ the fonts, places and colour judged from the original's replay).
+        // it (❓ the fonts, places and colour judged from the original's replay). Only with the display off (✔ the original's
+        // replay: with the display on, no caption over the meters).
         const float a = s.opacity * std::clamp(s.caption_opacity, 0.0f, 1.0f);
         // (The original's note before the title is not in these fonts: not drawn.)
         const float left = race::place_rect({0, 42, 432, 0, 0, 4, 0}, 1, 1, true).x; // (the left side's on a wide screen)

@@ -569,7 +569,7 @@ TEST(disc_arcade_split_battle) {
     CHECK(f.clean());
 }
 
-// Arcade's LAN battle with no network: the game says the Network Adaptor is needed, and stays.
+// Arcade's LAN battle with no network: the game says the Network Adaptor is needed (in the disc's language), and stays.
 TEST(disc_arcade_lan_battle_without_network) {
     Disc* disc = gt4_disc();
     if (!disc) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
@@ -578,7 +578,8 @@ TEST(disc_arcade_lan_battle_without_network) {
     f.press({menu::Key::Accept});
     CHECK(f.page() == "GameRoot" && f.focus_on("LANBattle"));
     f.press({menu::Key::Accept});
-    CHECK(f.page() == "ConfirmDialog" && f.text_of("message").find("Network Adaptor") != std::string::npos);
+    const char* adaptor = disc->info().region == "jp" ? "ネットワークアダプター" : "Network Adaptor";
+    CHECK(f.page() == "ConfirmDialog" && f.text_of("message").find(adaptor) != std::string::npos);
     f.press({menu::Key::Accept});
     CHECK(f.page() == "GameRoot" && f.focus() == "LANBattle" && !f.rt->finished() && f.clean());
 }
@@ -719,7 +720,8 @@ TEST(disc_gt_mode_photo_travel) {
     for (int i = 0; i < 60; ++i) f.rt->update();
     f.press({menu::Key::Accept});
     const std::optional<menu::RaceRequest> r = f.rt->race_request();
-    CHECK(r && r->sequence == "photo_shoot" && !r->course.empty() && r->car == f.rt->game().garage[0].car);
+    // (the garage car itself: its parts, a fitted wheel among them)
+    CHECK(r && r->sequence == "photo_shoot" && !r->course.empty() && r->car == f.rt->game().garage[0].car && r->garage_slot == f.rt->game().riding_car);
     if (r) std::printf("  photo travel asks for %s at %s with %s\n", r->sequence.c_str(), r->course.c_str(), r->car.c_str());
     CHECK(f.clean());
 }

@@ -1,8 +1,9 @@
 # Playing GT4 Revisited
 
 GT4 Revisited runs Gran Turismo 4 from your own disc image. This page says how to start, how to
-play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719) and Japanese
-(SCPS-17001) discs and the Japanese Prologue disc start the same way. The European disc asks for its language (English,
+play, what works and what does not yet. It describes the US disc (SCUS-97328); the European (SCES-51719), Japanese
+(SCPS-17001), Korean (SCKA-30001), Simplified Chinese (SCCS-60002) and Traditional Chinese (SCAJ-30007) discs and the
+Japanese (SCPS-15055) and Traditional Chinese (SCAJ-20066) Prologue discs start the same way. The European disc asks for its language (English,
 Français, Deutsch, Italiano, Español) when there is no saved game and sets the units by it; a saved game keeps its
 language, and the options' Language changes it.
 
@@ -86,6 +87,7 @@ Triangle and Square go back). In races, unless you change it:
 | Reverse | L1 | R | Triangle |
 | Change view | Triangle (Y), Select | C, Tab | Select |
 | Look back | right stick pressed | X | the direction buttons' Down |
+| Look around (in-car and chase views) | right stick | Home, End, Page Up, Page Down | |
 | Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
 | Pause | Start | Escape, P | Start |
 
@@ -293,6 +295,9 @@ thumb = images/thumb.png     ; the car's icon (the car strips, Car database, sav
 file = models/my_coupe.glb   ; a body of its own (binary glTF, as GT3 Revisited's MODDING.md "Car models" says); also
                              ;   menu = (the dealers' and showrooms'), race =, day =, eve =, night = (a race's by the time
                              ;   of day), each falling back to the others; lower_mm = moves it down
+[lamps]                      ; a body of its own's lamp glows (below)
+head = 0.62 0.62 2.07, -0.62 0.62 2.07
+tail = 0.62 0.86 -2.08, -0.62 0.86 -2.08
 [paints]                     ; a body of its own's colors, in the menus' order: name = #RRGGBB
 Carmine Red = #9B1B24
 [opponent]
@@ -305,9 +310,23 @@ races = am_sunday_*          ; Gran Turismo mode's races whose opponents it may 
 The car is made of the donor's rows of the game's own database (docs/formats/database.md "Mod cars"), so it races,
 is sold, tuned, saved and replayed as the game's own cars are; it is drawn with its body car's model stretched to its
 length, wheelbase, width and height (the wheel arches over its wheels), or with a body of its own in that model's place
-(the body car's wheels, lamps, shadow, driver and camera places; glTF's metres, +Y up, the car facing +Z, the origin on
+(the body car's wheels, lamp glows unless `[lamps]` places them, shadow, driver and camera places; glTF's metres, +Y up, the car facing +Z, the origin on
 the ground at the wheelbase's middle; materials by name as GT3 Revisited reads them, the paint ones in the [paints]
-color chosen), and with its body car's pictures or the mod's. A mod car is at the end of its maker's dealer and of its maker's page in Arcade (always available
+color chosen), and with its body car's pictures or the mod's.
+
+`[lamps]` is the same section as GT3 Revisited's (its MODDING.md "Lamps"): `head =` (every lamp lit with the lights on,
+markers and a racing car's rear light too), `tail =` (the rear lamps lit with the lights on) and `brake =` (lit while
+braking) list the glows' points, x y z in the body's glTF frame with a comma between them, each list in place of the body
+car's. A list left out keeps the body car's, but `brake` takes `tail`'s points; a list written empty (`brake =`) is none.
+A glow is lit as the body car's nearest lamp of its list, turned to its side of the car (its color, beam, size, flashing).
+`head_scale =`, `tail_scale =` and `brake_scale =` size a list's glows against the course's lamp (1 = normal; two numbers:
+a bar, wide and high). After its point a lamp can set any of `faces x y z` (the way it shines), `across x y z` (a bar's
+long side), `scale a [b]`, `test x y z` (the point tested for being in sight, on or just outside the lens),
+`color r g b` (0 to 1), `power n` (its beam's narrowness, 0 to 32: 16 a headlamp's, 4 a tail lamp's), `fade 0|1` (a
+brake lamp lit only while braking, or fading with the brake), `flash n phase` (pattern 1 or 2; a pace car's beacons) and
+`spoiler 0|1` (out with a wing fitted). A lamp giving `faces`, `color` and `power` takes nothing from the body car.
+`gt4tool car-lamps <disc> <car label>` prints a disc car's lamps so, every field set, for a body standing where that car
+does: the same lamps read back. A mod car is at the end of its maker's dealer and of its maker's page in Arcade (always available
 there). The Mods page lists each mod's cars, and why one is not in the game; `gt4tool modcar <disc> <mods folder>
 [disc:<label> ...]` does the same and prints the weight, power, gears and tires the race builds of each, next to its donor's. A save keeps the car by a code its label
 gives: with its mod removed (or switched off) the garage leaves the car out and the save keeps it as it was, the car driven
@@ -481,10 +500,10 @@ car = ...                ; your car, its paint, tire (its tire kind; -1 the car'
 
 Up and Down follow the car ahead or behind. Cross changes between the course's cameras and the car's own: there R1 goes through its
 places, L1 looks back, L2 and R2 are the cameras beside the cabin, Left and Right held look to the sides. Triangle held zooms in.
-Square changes the playback (without the race display, Dive, with it), Circle switches the music, L3 plays four times as fast (Dive cuts to the music, between all the cars; there Cross cuts),
+Square changes the playback (without the race display, Dive, with it; on Prologue without the display, with it, with it and the pedals), Circle switches the music, L3 plays four times as fast (Dive cuts to the music, between all the cars; there Cross cuts),
 Select holds the picture, Start leaves. *Settings > Views & replays* has the depth of field, the vignette, the heat haze and the
 in-car camera's shake; its *Views* "All" adds a view without the mirror, the front bumper, a farther chase view and the course's
-cameras to the race's views. On a pad whose right stick does nothing else it looks around in the in-car and chase views.
+cameras to the race's views. With the Modern or custom race controls the right stick looks around in the in-car and chase views (Controls' *Look left / right* and *Look ahead / behind*, the stick's whole axes, and *Look left* and *Look right* for buttons and keys, after *Look back*: each can be bound to something else or cleared, as any race control).
 
 ## Photo mode (the free camera)
 
@@ -506,10 +525,12 @@ aim and two to zoom. It is not available in a VR headset.
 
 The ones a player meets first:
 
-- Discs: Gran Turismo 4 US (SCUS-97328, v1.01 and v2.00), Europe (SCES-51719, v1.00), Japan (SCPS-17001, v1.05) and Gran
-  Turismo 4 Prologue (Japan, SCPS-15055) are the tested releases. Another release opens with "not a tested release" on
-  the home screen, and parts of it may not work. The Japanese release races on the US release's driving, computer-driver
-  and race rules for now. The European release races at 60 frames a second like the others, with its own rules.
+- Discs: the tested releases are Gran Turismo 4 US (SCUS-97328, v1.01 and v2.00), Europe (SCES-51719, v1.00), Japan
+  (SCPS-17001, v1.05), Korea (SCKA-30001, v1.00), China (Simplified Chinese, SCCS-60002, v1.00) and Asia (Traditional
+  Chinese, SCAJ-30007, v1.01), and Gran Turismo 4 Prologue Japan (SCPS-15055, v1.01) and Asia (Traditional Chinese,
+  SCAJ-20066, v1.00). Another release opens with "not a tested release" on the home screen, and parts of it may not work.
+  Each release races with its own rules where they differ from the US release's (the Traditional Chinese Gran Turismo 4's
+  are Japan's). The European release races at 60 frames a second like the others.
 - Photo Lab: films cannot be developed; the printer page finds no printer, and the USB memory is the data folder's
   `photos/`.
 - Mods: files, textures, texture packs, cars and makers are used; mods' events and liveries are not read yet, and a mod

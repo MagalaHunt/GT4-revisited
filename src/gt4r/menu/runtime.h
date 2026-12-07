@@ -60,6 +60,8 @@ struct LiveWidget : script::Module {
     bool list_redraw = false;                                                 // postRedraw: every row in range enters again
     float scroll = 0, scroll_target = 0; // of a scroll window or list: how far its content is moved
     float item_w = 16, item_h = 16;      // a select box's: the size of its rows (its first row's)
+    std::vector<bool> disabled_rows;     // a select box's: the rows its keys pass over (makeDisableList), by their number
+    bool row_disabled(int row) const { return row >= 0 && size_t(row) < disabled_rows.size() && disabled_rows[size_t(row)]; }
     // A model face's turning (menu/faces_model.h): the rotation drawn, the model set it started
     // from, and whether stopRotate() asks it to stop at home.
     struct ModelTurn {
@@ -235,6 +237,9 @@ public:
     LiveWidget* cursor_widget();
     // Gran Turismo 4 Prologue's disc (its configuration script config-prologue).
     bool is_prologue();
+    // The Replay Theater asked for as the menus' next project: labomode at ReplayTheaterRoot (0x10CA50); Prologue's the project
+    // memcard with MODE_LOAD_REPLAY (its 0x10A388).
+    void ask_replay_theater();
     // The pages shown, the lowest first.
     const std::vector<std::shared_ptr<LiveWidget>>& open_pages() const { return pages_; }
     // The page of the common project that draws the cursor, when the scripts show it.

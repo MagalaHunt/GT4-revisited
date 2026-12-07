@@ -164,7 +164,8 @@ run at once. The movie and its callbacks: [strobe.md](strobe.md). The pause menu
 ## The single race's sequence (`fn_00111498`)
 
 1. The race's menus first (`fn_001119A0`): the race in mode 4 (the simulation held: the cars
-   stand on the grid, only the camera runs, in mode 5: the scenic shots), the project
+   stand on the grid and the course's flags and people are still, race +0xD48 = 1: [course.md](course.md) "When they run"; only
+   the camera runs, in mode 5: the scenic shots), the project
    `quick-arcade` run to its end, then the race reset.
 2. The command the scripts chose (MQuickWork `selectedCommand`):
    - START: the quick tune applied (below), a driven run (mode 0); then a fade, and **the replay at once
@@ -485,7 +486,7 @@ the demonstration as the replay is not read). ❓ The driver of mode 4 is judged
 the attract demonstrations), not traced to the control's write.
 
 The narration here (`Race::step_narration`): over the time trial's and free run's replays and their Demonstration, with clips on
-the disc. The option Narration on starts car 0's clip as the run is shown; Circle goes round as the program's vf129 does (the music
+the disc. The option Narration on starts car 0's clip at the run's START, with the plate "BGM ON" (or `ReplayModeNarration`) and the music on again (RaceFreeRun::vf79); Circle goes round as the program's vf129 does (the music
 off: on, "BGM ON"; the narration off: on, the plate `ReplayModeNarration`; the narration on: held, the music off, "BGM OFF"); the
 replay's pause holds the clip too; the race's sound is at 0.2 while it plays. The clip's number is the car's description number in
 the names table of the database's language, else in `CAR_NAME_japanese` (Japan's disc's `CAR_NAME_american` has 0 there).

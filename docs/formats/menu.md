@@ -228,8 +228,11 @@ A page's layout properties (mRootWindow, 0x232E00 for the defaults): `navigate_c
 visible condition against its state, 0x265DC8), can take the focus (`can_focus`) and is not
 insensitive is a candidate, and **what is inside it is not searched**. Any other composite is
 searched into when it is shown and not insensitive; a list box never is. In a direction
-search the candidates are cut to the clips they are under (a composite with `clip`), and one
-cut away entirely is no candidate; the scroll window's `space` that holds the focus is pushed
+search the candidates are cut to the clips they are under (a composite whose `clip` is on: the
+layout's, else its class's, the 0x1A8 slot, field 0xAC), starting with the page itself (a root
+window clips: its constructor, 0x232E00, sets it), and one cut away entirely is no candidate
+but is searched into as any other composite. So a widget slid off the page cannot take the
+focus: a showroom's car row once a car is chosen. The scroll window's `space` that holds the focus is pushed
 as a clip of its own and its widgets are group 1 (searched first), so inside a scroll window
 every place counts, also those scrolled out of view.
 
@@ -315,7 +318,9 @@ Any widget: its layout properties as attributes; `doCopy()`, `doInitialize(conte
 `countChild`, `getChild` (a name a sibling has is made its own when a widget is put in: the name without its last
 digits and the first free number from 0: "Item", "Item0", "Item1", 0x206888 -> 0x25ADF8; the missions' list finds its
 row again by it), `movetoLast`, `first`, `last`, `next`, `prev`, `name` (assignable),
-`actor`, `interpolateX/Y`. `widget["child"]` is nil when the widget has nothing of that name.
+`actor`, `interpolateX/Y`. `widget["child"]` is nil when the widget has nothing of that name. `widget.name` is the class's method
+or attribute of that name before the script's (SCAJ-20066: 0x281480 -> 0x250F80, the class and its bases): the settings page of
+Prologue's arcade has a function `setFocus(index)` that calls `SettingPopup.setFocus(widget)`, the window's own.
 
 `interpolate` (0x25BFE0): a value within 1 of its target arrives; otherwise it moves by the
 distance x the ratio.
@@ -349,11 +354,23 @@ child appended gives the rows their size (0x2DB8B8); rows lie along `direction` 
 ratio each picture (0x2DA2B0, 0x2DA6F0). A key along the box moves the index and is
 "filtered"; at an end without `repeat` the box's `onValueDisabled` is called and the key goes
 on (0x2DAD18). A change plays the sound and calls `onValueChanged(context, index)`
-(0x2DAB50). `clearChildren` puts the index back to 0, with no rows to move over (0x2DB870, the
-box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
+(0x2DAB50). A select bar makes its chosen row active, and the others not, only while it has the focus: laying
+the rows out (0x2D6B40) and moving the index (0x2D73C8) both ask the bar's focus bit, and a bar that never had the
+focus has no active row. ❓ Whether 0x2D6B40 runs again when the focus leaves (it would clear them) is not pinned down:
+here the rows are left as they are, so the row chosen last stays active (in Prologue's Options the category whose pane
+is open keeps its icon base, a face shown while active). A select box
+only makes its chosen row the one that can have the focus (0x2DA5D0) and leaves the rows' `active` to the
+scripts: the mark of a favorite in the Japanese disc's Arcade car list and in Options' favorite courses (the US
+disc's Arcade car list is a list box, whose chosen row is active). `clearChildren` puts the index back to 0, with no rows to move over
+(0x2DB870, the box's own form of the composite's 0x208210): Arcade's car list, filled again for another maker,
 starts at that maker's first car. Layout: `magnify_ratio`, `alignment`, `repeat`. Functions: `index`, `incIndex`,
 `decIndex`, `moveIndex`, `getItem`, `getFocusedWidget`, `Count`, `callFocus`, `outFocus`,
-`insertSortChild`, `sort`.
+`insertSortChild`, `sort`, `makeDisableList`.
+
+`makeDisableList(disabled)` (Prologue's 0x22FA98) asks the script's function of every row (the row, its number) and keeps the
+answers. A step by a key, `incIndex` or `decIndex` that comes to a disabled row goes on the same way to the next that is not
+(0x22E818, 0x22E8D8); with none before the end the index stays, as at an end. Setting `index` passes over nothing. The rows keep
+their places. A click on a disabled row does nothing.
 
 **ScrollBox** (0x2CF868): children named `pinch`, `inc_arrow`, `dec_arrow` beside its
 scrolling child. The pinch (0x2CFBE0) lies along that list: from the list's start by the shown part's
@@ -784,8 +801,9 @@ sequence starts when the scripts that asked for it finish (a new work object, 0x
   best score (+0x230) when higher, at most 255, shown on the course page.
 
 The race's menus' `IsASpec` (0x110498; an event's 0x114334, a championship's 0x119A78): 1 when the row asks for no license
-(+0x45), else whether all 16 tests of that license are passed with bronze or better; without it A-spec's Start answers "no
-license" and B-spec's goes on.
+(+0x45), else whether that license is passed (`isLicensePassed`, 0x4312B0: each of its 16 tests' best below 13, a medal
+or "red", so a license transferred from an earlier game counts); without it A-spec's Start answers "no license" and
+B-spec's goes on.
 
 **Arcade's penalty and tire damage options** go from MOption (+0x10E4, +0x10C4) into the race's settings (RaceInformation
 +0xB4 / +0xB8, RaceOrganization +0x04 / +0x08, 0x3BFB10), where the race's conductor takes them (0x34CA20, 0x354F30):
@@ -824,10 +842,21 @@ from their cars' own parts in the two tires (the race puts dirt or snow tires on
 for three cars in one more part (mtr_gmv_04 the steering, trd_celica_sportm_00 the muffler, pikespeak_quattro_03 the TCS);
 none names settings. Here (`game_natives.cpp`, `RaceRequest::entry_enemies` / `car_enemy`, `screen_race.cpp`
 `entry_row_car` and `draw_grid`): the entry keeps the row's car with the row beside it and answers the row's label;
-`car_code` answers the car's label (the program's answers the row's), and setting it clears the row. ✔ through the menus
+`car_code` answers the car's label (the program's answers the row's), and setting it by a car's label clears the row, by a
+row's keeps it. ✔ through the menus
 (`disc_menu_arcade_dirt_entries`; Grand Canyon, the Ka: the pre-race page's table as 07-courses
 `grand_canyon_prerace_menu.png`, Ka 60 HP, 965 kg, tires D). The split battle's two cars keep their own parts (❓ the
 program's split race reads the codes the same way).
+
+**Arcade's car page differs by disc** (`ArcadeProject::CarRoot::CarScroll::SelectBox`, `gt4tool menu <disc> arcade
+all`): on the US disc the car list is a `ListBox`, which takes the focus itself, its cars drawn as rows; on the
+Japanese disc it is a `SelectBox` of `MiniItem` composites, and the focused car's item holds the focus. The page
+works the same either way (left and right move through the maker's cars, the name and picture follow).
+
+**Arcade's lists of opponents differ by disc**: the Japanese disc's `EnemyData::enemy_carlist` (696 cars) names
+cars sold under other names abroad by their Japanese labels where the US disc's (693 cars) has the US ones, for
+instance the Silvia K's Aero '96 (`s14_ks_aero_96`) and 180SX Type X '96 (`_180sx_x_96`) for the 240SX '96 pair
+(`_240sx_silvia_us_96`, `_240sx_180_us_96`), so the same car's window draws the Japanese labels there.
 
 **Arcade's opponents** (`MCarData.PickUpEnemyCars(car, list, offset, range, count, dirt)`, 0x1308C8;
 `game_opponents.*`). Arcade's single race asks for them when its car has no race of its own
@@ -940,7 +969,7 @@ asked for until then (here the running one when none was asked) becomes the last
 | `wide_mode`, `monitor_size`, `screen_adjust_h/v`, `sharpness_mode`, `race_display_mode` | `wide`, `screen_adjust_*`, `sharpness` | the console's picture: its shape, place and video mode (Options > Screen, `ScreenRoot`: Wide 4:3 / 16:9, Vertical, Horizontal, HiVision normal / 480p / 1080i); on the console `wide_mode` also puts a two-player race's halves side by side | the app makes the picture, so Settings > Display decides its shape and size: the Screen page's table is hidden and a Display Settings button opens Settings > Display (`menu/app_button.h`, screen_menu_viewer.cpp); while the game runs, `wide_mode` is 0 (4:3): the pages are drawn 4:3 at every shape, never stretched (*16:9* under *Models* below: the title's logos); the screen's figures are saved (save.md) |
 | `vibration_*`, `steering_forcefeedback_*`, the Key Configuration, the wheel's POWER and POWER_ASSIST | `controllers` | the player's controls and what is sent back (`src/gt4r/input`) | the controller block ([input.md](../specs/input.md)); screen_race.cpp `player_choice` |
 
-**The Replay Theater** (the title's third item; the program's sequence `load_replay`,
+**The Replay Theater** (Prologue's is another page: prologue.md; the title's third item; the program's sequence `load_replay`,
 0x10CA50): the runtime turns the sequence into the project `labomode` with the menu argument
 `ReplayTheaterRoot` (0x42FC98, 0x10B290). Its card manager in MODE_LOAD_REPLAY lists the replays
 in the data folder's `replays/` and Gran Turismo 4's own on the memory card (`game_replays.cpp`; the newest first; a row
@@ -1033,7 +1062,7 @@ and `<language>_StrDB` of the menus' language (Prologue, Japan: `japanese`, "フ
 Portuguese ❓ `british`).
 
 **The release's region and language** (`DiscInfo::region` / `language`): `MSystem::GetRegionCode` answers "us" on
-SCUS-97328, "uk" on SCES-51719, "jp" on SCPS-17001 and Prologue (each program's own string, 0x68BB20 in the US one). The
+SCUS-97328, "uk" on SCES-51719, "jp" on SCPS-17001 and Prologue, "cn" on SCCS-60002, "tw" on SCAJ-30007 (each program's own string, 0x68BB20 in the US one, 0x68E9A0 in the Simplified Chinese release's). The
 projects' language folders are the release's: US, JP, or Europe's GB, FR, DE, IT, ES (with PT and DB, the text's ids,
 which the game never offers). The boot project loads the game first (`LoadRoot`); on "uk", when there is no game to load
 (or it cannot be read), it opens `LanguageRoot` (its `start_next`), five buttons; the one chosen calls `MSystem::SetLanguage` with its code (0x436170: the language index by the
@@ -1056,12 +1085,28 @@ English km/h with BHP and kgf.m (Arcade's OptionPopup offers it, `LanguageForUni
 times a second. ✔ Checked: Europe's language page, French menus after choosing Français, the British English Gran
 Turismo mode map (Europe's dealers' places), Japan's menus in Japanese with its kanji font.
 
+**The Simplified Chinese release** (SCCS-60002 v1.00): its program's region is "cn", its language CN (`projects/*/CN`), its card folder "BC" +
+the product (0x68E978), its zone 6 "CN" (0x435260; the table 0x625A08 has one more name than v1.01's), so the scripts load
+`CN_carlist`. Its fonts are `cn_system.fnt`, `cn_menu.kf` and `cn_race.kf` (0x108CE0, 0x108DD8). The database's names are the
+tables `CAR_NAME_chinese`, `CAR_VARIATION_chinese` and `COURSE_NAME_chinese` (its program's languages: japanese, american, chinese,
+0x6261E8). Units and prices are as other regions' (km/h, PS, kgf.m; no hundredfold), dates have the year first for Simplified Chinese too
+(0x48E6A0). `MSystem::GetMusicRegionCode` (0x1AC5D8), which Arcade's script asks, is this program's alone and answers a "cn" of its
+own (0x68E920). A Prologue or Gran Turismo 3 save is looked for under the Japanese names, as for every region but "us", "uk"
+and "kr".
+
+**The Traditional Chinese release** (SCAJ-30007 v1.01): its program is another build of Japan's. Its region is "tw" (0x682420), its
+language TW (`projects/*/TW`, set at 0x102760), its card folder "BI" + the product, its zone 1 "JP" as Japan's (0x42E7A8). Its fonts
+are `tw_system.fnt`, `tw_menu.kf` and `tw_race.kf`. The database's names are the `big5` tables. Prices are not
+shown a hundredfold (0x426F60 does so for "jp" alone). A label is looked for as it is, under "tw", then under "jp" (0x19E570).
+The units follow `language_for_unit`, as on Japan's disc.
+
 **Before the menus** (`app/menu_advertise.h`; GT4FIRSTADVERTISE::DisplayAdvertiseImage,
 0x108F78): `advertise/us/main.img`'s pictures in the middle of the frame buffer on black, each
 brightened in over 15 steps, held the seconds given x 30 steps and darkened out over 15 (a step
 every other field: 0x109048, 0x109080); the program's list (0x618700) holds texture 2 ("Sony
 Computer Entertainment America Presents", 3 s). The copyright notice (texture 0) before it is
 shown here for 1 s (❓ judged from the reference: about 2 s on screen; not found in the list).
+The Simplified Chinese program reads `advertise/cn/main.img`, the same four pictures with its own notice.
 Texture 1 is the Polyphony Digital logo, texture 3 a demo disc's notice. Here they are
 not shown: the game starts at the boot project (the Polyphony Digital logo); `GT4R_MENU=advertise=1` shows them first. The
 opening movie's page (`MovieRoot`) skips on Start alone; here any button is Start on it.
@@ -1101,7 +1146,7 @@ still, and takes the screen at once (❓ the program fades the page out in 0.25 
 - a code from U+0300 on is a double-byte character: the font's cell (+0x10 size, +0x12 offset,
   one more across after a glyph) from the language's double-byte font, then the font's wide
   step (+0x14, the cell's width in every font of both discs). The font: Gran Turismo 4 loads
-  `jp_menu.kf`, `kr_menu.kf` or `tw_menu.kf` by its region and none for the US and Europe
+  `jp_menu.kf`, `kr_menu.kf` or `tw_menu.kf` by its region (the Simplified Chinese program `cn_menu.kf` too) and none for the US and Europe
   (0x108D80; its race display `jp_race.kf`, `kr_race.kf` or `tw_race.kf` by the same choice);
   its system font is `system.fnt`, or Korea's `kr_system.fnt` and Taiwan's `tw_system.fnt` in its
   place (0x108CB8: the same ten fonts, other glyph pictures; `menu::system_font_path`); Prologue `unicode.kf` (languages 0, 8, 9) or `big5.kf` (10) (0x4439D8). The cell
