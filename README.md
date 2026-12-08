@@ -1,4 +1,4 @@
-# GT4 Revisited
+# GT4 Revisited Spec II Support(Still development)
 
 A reimplementation of Gran Turismo 4 for modern platforms, built on
 [GT3 Revisited](https://github.com/matt-pulsipher/GT3-revisited)'s engine. It contains no game
