@@ -100,7 +100,7 @@ on the 110 courses fit Gran Turismo 3's field. Values f32 unless noted.
 | +0x3C | a second factor on what is drawn before the cars (below): 0.9999977 (0x3F7FFFDA) on 103 courses, 1.0 or a step over (1.00000024) on Paris, Route 5, its club layout (and their reverse layouts) and `ss_snow`; +0x38 is 1.999997 where +0x3C is 0.9999977 | read |
 | +0x4C | brake disc glow gain (the car's wheel code reads it with +0x38) | read |
 | +0x50 | texture-list threshold of the scenery ("The race view's frame"); 0 on all 110 | read |
-| +0x54 | 220 or 200 (one 440): the car LOD size threshold in the shared engine's layout | data |
+| +0x54 | the size on screen above which a car is at its nearest level of detail, half of it for the followed car ([model.md](model.md)): 220 on 57 courses, 200 on 52, 440 on `ss_gion` (Prologue's 62: 200 on 33, 220 on 29) | read (0x340950) |
 | +0x58 | headlamp pool strength (non-zero on 22 courses) | read |
 | +0x60..+0x68 | fog RGB (0..1), in the finished picture's units | read |
 | +0x70 / +0x74 | fog distance A / minimum visibility b, the shared engine's formula (per vertex from the view depth W: F = trunc(255 b + 0.1 + (255 - 255 b) min(W, A) / W)) | read |
@@ -757,7 +757,8 @@ Code: `runway.*`. All 110 roads read (`gt4tool runway-survey`). Offsets from the
   0 on 57% of the triangles, the tarmac; 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12 the rest; 2, 3, 4
   and 6 are the soft ones, sand and grass, by the program's table). Its byte +0x07 is a set of
   flags: bit 0 the pit lane, bit 1 wet (the wheel is then on the material's wet variant:
-  [specs/physics.md](../specs/physics.md) "The ground"); ❓ bits 2-5. Triangles are wound so
+  [specs/physics.md](../specs/physics.md) "The ground"), bit 5 fallen leaves that a
+  sliding wheel throws up ("The sparks and the leaves" there); ❓ bits 2-4. Triangles are wound so
   that (b - a) x (c - a) points up.
 - **A vertex's bytes** +0x0E / 255 and +0x0F (bits 0-6) / 127 are **the light on the road**, the sun's and the sky's: the
   road query interpolates them across the triangle (1 and 1 in the open, 0 under a roof). They scale the lights of a car on
