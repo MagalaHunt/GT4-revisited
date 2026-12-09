@@ -1,0 +1,95 @@
+run: https://github.com/MagalaHunt/GT4-revisited-SPEC-II-Support/actions/runs/48420342181
+commit: d15fd02fd3ae9790241c7d9c517de626b28d4904
+result: success
+time: 2026-12-09T22:44:41Z
+
+== first errors ==
+
+== last 80 lines ==
+C/C++:       |                                                                                                          ^~~~~~~~~~~~~~~  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C/C++:       |                                                                                                          new_card_(std::move(new_card)) player_(player)
+C/C++: 4 warnings generated.
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/screen_split.cpp:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/race_world.h:18:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/race/race_start.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/session.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/aids_prologue.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_prologue.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/record.h:14:
+C/C++: /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_phases.h:58:33: warning: unused variable 'P' [-Wunused-variable]
+C/C++:    58 |     const Block C = Block::Car, P = Block::Params;
+C/C++:       |                                 ^
+C/C++: 1 warning generated.
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/updates.cpp:4:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/online.h:8:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/net/lobby.h:13:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/net/car_choice.h:8:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/pit_tires.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/convert.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/record.h:14:
+C/C++: /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_phases.h:58:33: warning: unused variable 'P' [-Wunused-variable]
+C/C++:    58 |     const Block C = Block::Car, P = Block::Params;
+C/C++:       |                                 ^
+C/C++: 1 warning generated.
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/world_record.cpp:1:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/world_record.h:7:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/race_world.h:18:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/race/race_start.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/session.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/aids_prologue.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_prologue.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/record.h:14:
+C/C++: /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_phases.h:58:33: warning: unused variable 'P' [-Wunused-variable]
+C/C++:    58 |     const Block C = Block::Car, P = Block::Params;
+C/C++:       |                                 ^
+C/C++: 1 warning generated.
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/screen_settings.cpp:9:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/online.h:8:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/net/lobby.h:13:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/net/car_choice.h:8:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/pit_tires.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/convert.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/record.h:14:
+C/C++: /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_phases.h:58:33: warning: unused variable 'P' [-Wunused-variable]
+C/C++:    58 |     const Block C = Block::Car, P = Block::Params;
+C/C++:       |                                 ^
+C/C++: 1 warning generated.
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/screen_race.cpp:31:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/app/race_world.h:18:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/race/race_start.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/session.h:11:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/aids_prologue.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_prologue.h:12:
+C/C++: In file included from /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/record.h:14:
+C/C++: /home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/src/gt4r/sim/rules_phases.h:58:33: warning: unused variable 'P' [-Wunused-variable]
+C/C++:    58 |     const Block C = Block::Car, P = Block::Params;
+C/C++:       |                                 ^
+C/C++: 1 warning generated.
+
+> Task :app:mergeDebugJniLibFolders
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:mergeDebugNativeLibs
+> Task :app:stripDebugDebugSymbols
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+
+[Incubating] Problems report is available at: file:///home/runner/work/GT4-revisited-SPEC-II-Support/GT4-revisited-SPEC-II-Support/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.12/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 16m 46s
+37 actionable tasks: 37 executed
+
+== apks ==
+android/app/build/outputs/apk/debug/app-debug.apk
+total 48284
+drwxr-xr-x 2 runner runner     4096 Dec  9 22:44 .
+drwxr-xr-x 8 runner runner     4096 Dec  9 22:44 ..
+-rw-r--r-- 1 runner runner 49433428 Dec  9 22:44 app-debug.apk
