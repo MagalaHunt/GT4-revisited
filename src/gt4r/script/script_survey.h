@@ -17,6 +17,7 @@
 #include "base/log_file.h"
 
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -123,6 +124,26 @@ void survey_scripts(Volume& volume) {
         dump.insert(dump.end(), s.begin(), s.end());
     };
 
+    // The functions that name the game's sound options (menu_bgm, race_bgm, ...): where the Sound Settings page reads and writes them.
+    // Their instructions, as text, go to script_options.txt beside the log.
+    std::string option_text;
+    size_t option_frames = 0;
+    auto names_option = [](const std::string& n) { return n.find("race_bgm") != std::string::npos || n.find("menu_bgm") != std::string::npos || n.find("race_se") != std::string::npos; };
+    std::function<void(const Code&, const std::string&, const std::string&)> walk_options = [&](const Code& code, const std::string& path, const std::string& trail) {
+        bool mentions = false;
+        for (const Instruction& in : code.instructions) {
+            if (names_option(in.text)) mentions = true;
+            for (const std::string& n : in.symbols)
+                if (names_option(n)) mentions = true;
+        }
+        if (mentions && option_frames < 24 && option_text.size() < 300000) {
+            option_text += "== " + path + " :: " + (trail.empty() ? std::string("(the file's top level)") : trail) + "\n" + disassemble(code) + "\n";
+            ++option_frames;
+        }
+        for (const Instruction& in : code.instructions)
+            if (in.body) walk_options(*in.body, path, trail + "/" + in.text);
+    };
+
     auto hex_log = [](const Bytes& d, size_t n) { // 16 bytes a line, with the text they spell
         for (size_t at = 0; at < n && at < d.size(); at += 16) {
             std::string h, t;
@@ -165,6 +186,7 @@ void survey_scripts(Volume& volume) {
         try {
             const Script s = Script::parse(data);
             ++parsed;
+            walk_options(s.code, p, "");
             bool new_instructions = false; // bytecode 7's own, in the script's first frame
             for (const Instruction& in : s.code.instructions)
                 if (in.op == Op::AttributeEval || in.op == Op::VariableEval || in.op == Op::SourceFile) new_instructions = true;
@@ -196,6 +218,11 @@ void survey_scripts(Volume& volume) {
     for (const auto& [why, list] : reasons) LOG_WARN("survey: %zu scripts: %s (the first: %s)", list.size(), why.c_str(), list.front().c_str());
 
     survey_files(volume);
+    if (!option_text.empty() && !dir.empty()) {
+        const std::string file = dir + "script_options.txt";
+        if (gt3r::write_host_file(file, Bytes(option_text.begin(), option_text.end()))) LOG_INFO("survey: %zu functions that name the sound options are in %s", option_frames, file.c_str());
+        else LOG_WARN("survey: %s could not be written", file.c_str());
+    }
 
     if (dumped && !dir.empty()) {
         for (int i = 0; i < 4; ++i) dump[8 + size_t(i)] = u8(u32(dumped) >> (8 * i));
